@@ -15,6 +15,7 @@ const ROLES = ['PACIENTE', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRAD
 /** Quién puede usar cada operación (specs 004, 005 y 007: catálogo para paciente y personal; reserva solo paciente; admisión solo personal). */
 function rolesPermitidos(ruta: string): readonly string[] {
   if (ruta === '/identidad/yo' || ruta === '/portal/modulos') return ROLES;
+  if (ruta.includes('/admin/')) return ['ADMINISTRADOR']; // spec 010
   if (ruta.startsWith('/citas/admision')) return ['PERSONAL_SALUD']; // spec 007
   if (ruta.startsWith('/citas/especialidades') || ruta.startsWith('/citas/establecimientos') || ruta.startsWith('/citas/cupos')) return ['PACIENTE', 'PERSONAL_SALUD'];
   return ['PACIENTE'];
