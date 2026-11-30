@@ -112,4 +112,37 @@ test.describe('Recepción (personal de salud)', () => {
     await page.goto('/admision');
     await expect(page).toHaveURL(/\/portal/);
   });
+
+  test('ve el informe de su servicio, cambia el periodo y descarga el CSV (spec 009)', async ({ page, request }) => {
+    await request.post(`${API}/api/v1/identidad/registro`, { data: { ...MARIA, aceptaTratamientoDatos: true } });
+    const maria = await tokenDe(request, MARIA.dni, MARIA.contrasena);
+    await liberar(request, maria);
+    const cita = await reservar(request, maria, 'ped', 1);
+    expect(cita).toBeTruthy();
+    try {
+      await page.goto('/ingresar');
+      await page.getByLabel('Número de documento').fill(PERSONAL.dni);
+      await page.getByLabel('Contraseña', { exact: true }).fill(PERSONAL.contrasena);
+      await page.getByRole('button', { name: 'Ingresar' }).click();
+      await expect(page.getByRole('heading', { name: '¿Qué quieres hacer hoy?' })).toBeVisible();
+      await page.goto('/admision?servicio=ped');
+      await page.getByRole('link', { name: /Informes/ }).last().click();
+      await expect(page.getByRole('heading', { name: 'Informes de citas' })).toBeVisible();
+      await expect(page.getByLabel('Servicio')).toHaveValue('ped');
+
+      await page.getByRole('button', { name: 'Próximos 7 días' }).click();
+      await expect(page.getByRole('heading', { name: /Pediatría · Del/ })).toBeVisible();
+      const citas = Number(await page.locator('.cifra-informe').first().locator('.numero').innerText());
+      expect(citas).toBeGreaterThanOrEqual(1); // al menos la cita de María
+      await expect(page.getByRole('heading', { name: 'Citas por día' })).toBeVisible();
+      // RI-03: ningún dato personal en pantalla
+      await expect(page.locator('main')).not.toContainText(MARIA.dni);
+      await expect(page.locator('main')).not.toContainText(cita.codigo);
+
+      const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Descargar Excel/ }).click()]);
+      expect(descarga.suggestedFilename()).toMatch(/^informe-ped-\d{4}-\d{2}-\d{2}-al-\d{4}-\d{2}-\d{2}\.csv$/);
+    } finally {
+      await liberar(request, maria);
+    }
+  });
 });

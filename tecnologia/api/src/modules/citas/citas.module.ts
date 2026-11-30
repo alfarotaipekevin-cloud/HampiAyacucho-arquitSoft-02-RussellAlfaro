@@ -9,6 +9,7 @@ import { ReservarCitaUseCase } from './aplicacion/reservar-cita.use-case';
 import { ReprogramarCitaUseCase } from './aplicacion/reprogramar-cita.use-case';
 import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal } from './dominio/repositorios';
 import { AdmisionUseCase } from './aplicacion/admision.use-case';
+import { InformeCitasUseCase } from './aplicacion/informe-citas.use-case';
 import { DirectorioPacientes, GeneradorQR, Notificador, ValidadorIdentidad } from './dominio/servicios-externos';
 import { crearRutasCitas } from './presentacion/citas.routes';
 
@@ -41,7 +42,7 @@ export const TARJETA_CITAS = {
 export const TARJETA_ADMISION = {
   clave: 'admision',
   nombre: 'Admisión de citas',
-  descripcion: 'Lee el QR y registra la llegada de los pacientes de hoy',
+  descripcion: 'Lee el QR, registra la llegada de los pacientes y revisa los informes de tu servicio',
   estado: 'ACTIVO' as const,
   ruta: '/admision',
   roles: ['PERSONAL_SALUD'] as Rol[],
@@ -59,6 +60,7 @@ export function crearModuloCitas(d: DependenciasCitas) {
       reprogramarCita: new ReprogramarCitaUseCase(d.citas, d.cupos, d.catalogo, d.notificador, d.pacientes, ficha, d.reloj),
       exportador: d.exportador,
       admision: new AdmisionUseCase(d.citas, d.catalogo, d.personal, d.pacientes, d.reloj),
+      informe: new InformeCitasUseCase(d.citas, d.catalogo, d.personal, d.reloj),
     },
     {
       autenticar: d.autenticar,

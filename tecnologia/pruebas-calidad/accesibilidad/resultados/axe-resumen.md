@@ -10,4 +10,5 @@
 | Portal del personal | 0 | 0 | 0 | 0 | — |
 | Admisión | 0 | 0 | 0 | 0 | — |
 | Admisión · otro día (solo consulta) | 0 | 0 | 0 | 0 | — |
+| Informes de citas | 0 | 0 | 0 | 0 | — |
 | Sala de espera (TV) | 0 | 0 | 0 | 0 | — |

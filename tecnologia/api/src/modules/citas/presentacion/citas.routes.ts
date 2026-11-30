@@ -7,6 +7,7 @@ import { ExportadorFicha } from '../aplicacion/ficha-cita';
 import { ReservarCitaUseCase } from '../aplicacion/reservar-cita.use-case';
 import { ReprogramarCitaUseCase } from '../aplicacion/reprogramar-cita.use-case';
 import { AdmisionUseCase } from '../aplicacion/admision.use-case';
+import { InformeCitasUseCase } from '../aplicacion/informe-citas.use-case';
 
 interface CasosDeUso {
   disponibilidad: ConsultarDisponibilidadUseCase;
@@ -16,6 +17,7 @@ interface CasosDeUso {
   reprogramarCita: ReprogramarCitaUseCase;
   exportador: ExportadorFicha;
   admision: AdmisionUseCase;
+  informe: InformeCitasUseCase;
 }
 
 interface Seguridad {
@@ -55,6 +57,18 @@ export function crearRutasCitas(casos: CasosDeUso, s: Seguridad): Router {
   });
   rutas.get('/admision/dias', s.soloPersonal, async (req, res) => {
     res.json(await casos.admision.dias(usuarioDe(req).dni, req.query.especialidadId));
+  });
+  // Spec 009 · informes del personal (solo cifras, sin datos de pacientes)
+  rutas.get('/admision/informe', s.soloPersonal, async (req, res) => {
+    const { especialidadId, desde, hasta } = req.query;
+    res.json(await casos.informe.generar(usuarioDe(req).dni, { especialidadId, desde, hasta }));
+  });
+  rutas.get('/admision/informe.csv', s.soloPersonal, async (req, res) => {
+    const { especialidadId, desde, hasta } = req.query;
+    const archivo = await casos.informe.csv(usuarioDe(req).dni, { especialidadId, desde, hasta });
+    res.type('text/csv; charset=utf-8')
+      .setHeader('Content-Disposition', `attachment; filename="${archivo.nombre}"`)
+      .send(archivo.contenido);
   });
   rutas.get('/admision/codigo/:codigo', s.soloPersonal, async (req, res) => {
     res.json(await casos.admision.buscarPorCodigo(usuarioDe(req).dni, String(req.params.codigo)));
