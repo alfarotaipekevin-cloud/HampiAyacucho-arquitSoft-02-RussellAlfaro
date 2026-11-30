@@ -103,6 +103,12 @@ test.describe('EQ-05 · Accesibilidad WCAG 2.1 AA', () => {
     const otroDia = await auditar(page, 'Admisión · otro día (solo consulta)');
     expect(otroDia.violations.filter((v) => v.impact === 'critical')).toEqual([]);
 
+    // Spec 009 · informes del servicio
+    await page.goto('/admision/informes?servicio=ped');
+    await expect(page.getByRole('heading', { name: 'Citas por día' }).or(page.getByText('No hubo citas en este periodo.'))).toBeVisible();
+    const informes = await auditar(page, 'Informes de citas');
+    expect(informes.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+
     // Pantalla de la sala de espera para el televisor
     await page.goto('/sala-espera?servicio=ped');
     await expect(page.getByRole('heading', { name: 'En espera' })).toBeVisible();

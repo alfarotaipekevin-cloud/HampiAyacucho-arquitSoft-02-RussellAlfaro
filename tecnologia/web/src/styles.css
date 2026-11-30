@@ -2476,3 +2476,316 @@ button:active:not(:disabled) {
     grid-template-columns: 64px minmax(0, 1fr) auto;
   }
 }
+
+/* ===== Informes del personal (spec 009) ===== */
+.informes {
+  display: grid;
+  gap: 16px;
+}
+.informes > .aviso {
+  margin: 0;
+}
+.filtros-informe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 20px;
+}
+.campo-informe {
+  display: grid;
+  gap: 6px;
+}
+.campo-informe label,
+.etiqueta-campo {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.campo-informe select {
+  min-width: 180px;
+}
+.periodo-informe .filtros {
+  margin: 0;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  padding: 4px;
+}
+.rango-informe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.rango-informe .secundario {
+  width: auto;
+}
+.encabezado-informe {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.encabezado-informe h2 {
+  margin: 0 0 4px;
+}
+.encabezado-informe p {
+  margin: 0;
+}
+.cargando-suave {
+  opacity: 0.6;
+}
+.nota-privacidad {
+  margin-top: 8px !important;
+  font-size: 0.88rem;
+  color: var(--primario-osc);
+}
+.acciones-informe {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.acciones-informe button {
+  width: auto;
+}
+.cifras-informe {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.cifra-informe {
+  display: grid;
+  gap: 2px;
+  padding: 16px 12px;
+  text-align: center;
+  border-top: 4px solid var(--primario);
+}
+.cifra-informe .numero {
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--primario-osc);
+  font-variant-numeric: tabular-nums;
+}
+.cifra-informe .etiqueta {
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+}
+.cifra-informe.exito { border-top-color: var(--exito); }
+.cifra-informe.exito .numero { color: var(--exito-osc); }
+.cifra-informe.alerta { border-top-color: var(--rojo); }
+.cifra-informe.alerta .numero { color: var(--rojo); }
+.cifra-informe.gris { border-top-color: #9aa3a8; }
+.cifra-informe.gris .numero { color: var(--texto-suave); }
+.cifra-informe.destacada { background: var(--primario-claro); }
+
+/* Colores de los estados en barras y leyenda */
+.segmento.atendidas, .punto.atendidas { background: var(--exito); }
+.segmento.noLlegaron, .punto.noLlegaron { background: var(--rojo); }
+.segmento.enEspera, .punto.enEspera { background: var(--primario); }
+.segmento.porLlegar, .punto.porLlegar { background: var(--rosa); }
+
+.barra-estados {
+  display: flex;
+  height: 22px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #eceff1;
+  margin: 8px 0 12px;
+}
+.barra-estados .segmento {
+  height: 100%;
+  transition: width 0.4s ease;
+}
+.leyenda-estados {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.leyenda-estados .reprogramadas {
+  color: var(--texto-suave);
+}
+.leyenda-estados li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.punto {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.ayuda-asistencia {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+}
+.rejilla-informe {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.barras-dia {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.barras-dia li {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.dia-barra {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  text-transform: capitalize;
+}
+.pista {
+  height: 14px;
+  background: #f1f3f4;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.pista .relleno {
+  display: flex;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  transition: width 0.4s ease;
+}
+.pista .segmento {
+  height: 100%;
+}
+.cuenta-barra {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.cuenta-barra small {
+  color: var(--texto-suave);
+}
+.columnas-hora {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 200px;
+}
+.columnas-hora li {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.columnas-hora .columna {
+  width: 100%;
+  max-width: 44px;
+  min-height: 4px;
+  background: #d9b3d3;
+  border-radius: 8px 8px 0 0;
+  transition: height 0.4s ease;
+}
+.columnas-hora li.pico .columna {
+  background: var(--primario);
+}
+.columnas-hora .valor {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.columnas-hora .hora-columna {
+  font-size: 0.78rem;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 960px) {
+  .cifras-informe {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rejilla-informe {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .cifras-informe {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filtros-informe,
+  .rango-informe,
+  .campo-informe {
+    width: 100%;
+  }
+  .campo-informe select {
+    min-width: 0;
+  }
+  .rango-informe .campo-informe {
+    flex: 1;
+    width: auto;
+    min-width: 130px;
+  }
+  .acciones-informe,
+  .acciones-informe button {
+    width: 100%;
+  }
+  .periodo-informe .filtros {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: 16px;
+  }
+  .barras-dia li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 10px;
+  }
+  .barras-dia .pista {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .columnas-hora .hora-columna {
+    font-size: 0.68rem;
+  }
+}
+
+/* Impresión del informe (RI-06): solo el contenido, sin barra ni botones */
+@media print {
+  .barra,
+  .no-imprimir {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .cabecera-pagina {
+    background: none !important;
+    color: var(--texto);
+  }
+  .cabecera-pagina .interior {
+    padding: 0 0 12px;
+  }
+  .contenido.pagina-flotante {
+    margin-top: 0;
+    max-width: none;
+  }
+  .tarjeta {
+    box-shadow: none;
+    break-inside: avoid;
+  }
+  .informes * {
+    animation: none !important;
+  }
+  .segmento,
+  .punto,
+  .columna {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

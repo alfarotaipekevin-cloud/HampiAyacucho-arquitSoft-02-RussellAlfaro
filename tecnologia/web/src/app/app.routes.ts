@@ -53,6 +53,12 @@ export const routes: Routes = [
     loadComponent: () => import('./paginas/admision/admision').then((m) => m.Admision),
   },
   {
+    path: 'admision/informes',
+    canActivate: [personalGuard],
+    title: 'Informes de citas · Hampi Ayacucho',
+    loadComponent: () => import('./paginas/informes/informes').then((m) => m.Informes),
+  },
+  {
     path: 'sala-espera',
     canActivate: [personalGuard],
     title: 'Sala de espera · Hampi Ayacucho',

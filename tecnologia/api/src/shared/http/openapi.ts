@@ -80,6 +80,27 @@ export const documentoOpenApi = {
         example: { id: 'c-0012', fechaHora: '2026-11-05T08:20:00-05:00', consultorio: 'Consultorio 3', medico: 'Dra. Ana Torres' },
       },
       EstadoCita: { type: 'string', enum: ['RESERVADA', 'CANCELADA', 'ATENDIDA', 'NO_ASISTIO'] },
+      ConteoCitas: {
+        type: 'object',
+        properties: {
+          citas: { type: 'integer', description: 'No canceladas' }, atendidas: { type: 'integer' }, noLlegaron: { type: 'integer' },
+          enEspera: { type: 'integer' }, porLlegar: { type: 'integer' }, canceladas: { type: 'integer' },
+        },
+      },
+      InformeCitas: {
+        type: 'object',
+        description: 'Spec 009: solo cifras agregadas, sin nombres ni DNI de pacientes (RI-03)',
+        properties: {
+          establecimiento: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' } } },
+          servicio: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' } } },
+          desde: { type: 'string', format: 'date' }, hasta: { type: 'string', format: 'date' }, generadoEn: { type: 'string' },
+          totales: { allOf: [ref('ConteoCitas'), { type: 'object', properties: { reprogramadas: { type: 'integer' } } }] },
+          asistencia: { type: 'number', nullable: true, example: 85.7, description: 'atendidas ÷ (atendidas + no llegaron) en % (RI-05)' },
+          horaPico: { type: 'object', nullable: true, properties: { hora: { type: 'string', example: '09:00' }, citas: { type: 'integer' } } },
+          porDia: { type: 'array', items: { allOf: [{ type: 'object', properties: { fecha: { type: 'string', format: 'date' } } }, ref('ConteoCitas')] } },
+          porHora: { type: 'array', items: { type: 'object', properties: { hora: { type: 'string' }, citas: { type: 'integer' } } } },
+        },
+      },
       CitaDeAgenda: {
         type: 'object',
         properties: {
@@ -359,6 +380,39 @@ export const documentoOpenApi = {
         responses: {
           200: { description: 'Días', content: json({ type: 'array', items: { type: 'object', properties: { fecha: { type: 'string', format: 'date' }, hoy: { type: 'boolean' }, citas: { type: 'integer' } } } }) },
           400: error('Falta el servicio', 'ESPECIALIDAD_REQUERIDA'), 401: r401, 403: r403, 404: error('El establecimiento no atiende ese servicio', 'SERVICIO_NO_EXISTE'),
+        },
+      },
+    },
+    // Spec 009 · Informes del personal de salud
+    '/citas/admision/informe': {
+      get: {
+        tags: ['Admisión'], summary: 'Informe de citas de un servicio en un rango de fechas (spec 009)',
+        description: 'Solo del establecimiento del personal (RI-01). Máximo 31 días, entre un año atrás y 7 días adelante (RI-02). Sin datos personales de pacientes (RI-03).',
+        security: conToken,
+        parameters: [
+          query('especialidadId', 'Servicio del establecimiento', true, 'ped'),
+          query('desde', 'Primer día AAAA-MM-DD. Por defecto, 6 días antes de «hasta»', false),
+          query('hasta', 'Último día AAAA-MM-DD. Por defecto, hoy', false),
+        ],
+        responses: {
+          200: { description: 'Informe', content: json(ref('InformeCitas')) },
+          400: error('Falta el servicio o el rango no es válido', 'ESPECIALIDAD_REQUERIDA', 'DATOS_INVALIDOS', 'RANGO_INVALIDO', 'RANGO_DEMASIADO_LARGO', 'FECHA_FUERA_DE_RANGO'),
+          401: r401, 403: r403, 404: error('El establecimiento no atiende ese servicio', 'SERVICIO_NO_EXISTE'),
+        },
+      },
+    },
+    '/citas/admision/informe.csv': {
+      get: {
+        tags: ['Admisión'], summary: 'El mismo informe en CSV para Excel (RI-06)', security: conToken,
+        parameters: [
+          query('especialidadId', 'Servicio del establecimiento', true, 'ped'),
+          query('desde', 'Primer día AAAA-MM-DD', false),
+          query('hasta', 'Último día AAAA-MM-DD', false),
+        ],
+        responses: {
+          200: { description: 'CSV separado por «;» con BOM UTF-8', content: { 'text/csv': { schema: { type: 'string' } } } },
+          400: error('Falta el servicio o el rango no es válido', 'ESPECIALIDAD_REQUERIDA', 'DATOS_INVALIDOS', 'RANGO_INVALIDO', 'RANGO_DEMASIADO_LARGO', 'FECHA_FUERA_DE_RANGO'),
+          401: r401, 403: r403, 404: error('El establecimiento no atiende ese servicio', 'SERVICIO_NO_EXISTE'),
         },
       },
     },

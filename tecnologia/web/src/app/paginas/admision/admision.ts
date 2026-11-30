@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BarraPortal } from '../../componentes/barra-portal';
 import { LectorQr } from '../../componentes/lector-qr';
 import { AdmisionService } from '../../nucleo/admision.service';
@@ -20,7 +20,7 @@ const guardarServicio = (id: string | null) => { try { id ? localStorage.setItem
  */
 @Component({
   selector: 'app-admision',
-  imports: [BarraPortal, FormsModule, LectorQr],
+  imports: [BarraPortal, FormsModule, LectorQr, RouterLink],
   templateUrl: './admision.html',
 })
 export class Admision implements OnDestroy {

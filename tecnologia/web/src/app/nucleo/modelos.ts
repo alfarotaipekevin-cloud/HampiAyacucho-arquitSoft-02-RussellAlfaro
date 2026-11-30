@@ -124,3 +124,26 @@ export interface LecturaQr extends CitaAgenda {
   puedeRegistrarLlegada: boolean;
   motivo: string | null;
 }
+
+/** Spec 009 · informe de citas de un servicio: solo cifras, sin datos de pacientes (RI-03). */
+export interface ConteoCitas {
+  citas: number;
+  atendidas: number;
+  noLlegaron: number;
+  enEspera: number;
+  porLlegar: number;
+  canceladas: number;
+}
+
+export interface InformeCitas {
+  establecimiento: { id: string; nombre: string };
+  servicio: { id: string; nombre: string };
+  desde: string;
+  hasta: string;
+  generadoEn: string;
+  totales: ConteoCitas & { reprogramadas: number };
+  asistencia: number | null;
+  horaPico: { hora: string; citas: number } | null;
+  porDia: (ConteoCitas & { fecha: string })[];
+  porHora: { hora: string; citas: number }[];
+}

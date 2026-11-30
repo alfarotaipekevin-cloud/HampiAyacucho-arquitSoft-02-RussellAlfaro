@@ -51,6 +51,8 @@ Las historias HU01–HU08 vienen de `docs/01-analisis-de-sistema/02-historias-de
 | 17 | HU14-b | Pantalla de sala de espera para el televisor | [007](../05-desarrollo-sdd/specs/007-admision-qr/spec.md) | — | C | 3 | 4 |
 | 18 | HU15 | Reprogramar cita conservando el QR | [008](../05-desarrollo-sdd/specs/008-reprogramar-cita/spec.md) | RF02 | S | 5 | 4 |
 | 19 | HU14-c | Admisión: consultar los próximos 7 días (RA-06) | [007](../05-desarrollo-sdd/specs/007-admision-qr/spec.md) | — | C | 2 | 4 |
+| 20 | HU16 | Informes de citas de mi servicio (personal de salud) | [009](../05-desarrollo-sdd/specs/009-informes-personal/spec.md) | RF08 (parcial) | S | 3 | 5 |
+| — | HU16-b | Informes del establecimiento para un rol superior (jefatura) | — | RF08 | C | — | Futuro |
 | — | HU03–HU08 | HCE, referencias, dashboard, reportes, auditoría | — | RF04–RF09 | W | — | Futuro |
 
 **Total comprometido (M + S):** 45 puntos en 3 sprints de desarrollo, más 21 puntos del Sprint 4 (Sprint 2 del curso: implementación y validación de la arquitectura).
@@ -70,4 +72,5 @@ Las historias HU01–HU08 vienen de `docs/01-analisis-de-sistema/02-historias-de
 | HU13 | RF03 | 005 | CA-005-9, CA-005-10 |
 | HU14 | RF03 | 007 | CA-007-1 … CA-007-10 |
 | HU15 | RF02 | 008 | CA-008-1 … CA-008-10 |
+| HU16 | RF08 (parcial) | 009 | CA-009-1 … CA-009-7 |
 | HT01, HT02 | RF02, RF03 | 001 | CA-001-1 … CA-001-8 |

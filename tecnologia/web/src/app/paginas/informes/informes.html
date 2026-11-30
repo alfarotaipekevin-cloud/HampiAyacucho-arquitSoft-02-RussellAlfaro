@@ -1,0 +1,152 @@
+<app-barra-portal />
+
+<section class="cabecera-pagina">
+  <div class="interior con-accion">
+    <div>
+      <h1>{{ t.titulo }}</h1>
+      <p>
+        @if (servicios(); as s) {
+          {{ s.establecimiento.nombre }} ·
+        }
+        {{ t.subtitulo }}
+      </p>
+    </div>
+    <div class="servicio-actual no-imprimir">
+      <a class="boton contorno-claro" routerLink="/admision">← {{ t.volver }}</a>
+    </div>
+  </div>
+</section>
+
+<main class="contenido pagina-flotante informes">
+  @if (error()) {
+    <p class="aviso error" role="alert">{{ error() }}</p>
+  }
+
+  <section class="tarjeta filtros-informe no-imprimir" [attr.aria-label]="t.periodo">
+    <div class="campo-informe">
+      <label for="servicio-informe">{{ t.servicio }}</label>
+      <select id="servicio-informe" [ngModel]="servicio()?.id" (ngModelChange)="elegirServicio($event)">
+        @for (e of servicios()?.especialidades ?? []; track e.id) {
+          <option [value]="e.id">{{ e.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo-informe periodo-informe">
+      <span class="etiqueta-campo" id="periodo-rapido">{{ t.periodo }}</span>
+      <div class="filtros" role="group" aria-labelledby="periodo-rapido">
+        @for (r of rapidos; track r) {
+          <button type="button" class="filtro" [attr.aria-pressed]="rapido() === r" (click)="elegirRapido(r)">{{ t.rapidos[r] }}</button>
+        }
+      </div>
+    </div>
+    <form class="rango-informe" (ngSubmit)="verPersonalizado()">
+      <div class="campo-informe">
+        <label for="desde">{{ t.desde }}</label>
+        <input id="desde" name="desde" type="date" [min]="minimo" [max]="maximo" [(ngModel)]="desde" required />
+      </div>
+      <div class="campo-informe">
+        <label for="hasta">{{ t.hasta }}</label>
+        <input id="hasta" name="hasta" type="date" [min]="minimo" [max]="maximo" [(ngModel)]="hasta" required />
+      </div>
+      <button type="submit" class="secundario">{{ t.ver }}</button>
+    </form>
+  </section>
+
+  @if (informe(); as i) {
+    <section class="tarjeta encabezado-informe" [class.cargando-suave]="cargando()">
+      <div>
+        <h2>{{ i.servicio.nombre }} · <span class="fecha-capital">{{ periodoLegible(i) }}</span></h2>
+        <p class="suave">{{ i.establecimiento.nombre }} · {{ t.generado }} {{ fechaHoraCorta(i.generadoEn) }}</p>
+        <p class="nota-privacidad"><span aria-hidden="true">🔒</span> {{ t.privacidad }}</p>
+      </div>
+      <div class="acciones-informe no-imprimir">
+        <button type="button" class="primario" [disabled]="descargando()" (click)="descargar()">⬇️ {{ t.descargar }}</button>
+        <button type="button" class="secundario" (click)="imprimir()">🖨️ {{ t.imprimir }}</button>
+      </div>
+    </section>
+
+    <section class="cifras-informe" [attr.aria-label]="t.titulo">
+      <div class="tarjeta cifra-informe"><span class="numero">{{ i.totales.citas }}</span><span class="etiqueta">{{ t.cifras.citas }}</span></div>
+      <div class="tarjeta cifra-informe exito"><span class="numero">{{ i.totales.atendidas }}</span><span class="etiqueta">{{ t.cifras.atendidas }}</span></div>
+      <div class="tarjeta cifra-informe alerta"><span class="numero">{{ i.totales.noLlegaron }}</span><span class="etiqueta">{{ t.cifras.noLlegaron }}</span></div>
+      <div class="tarjeta cifra-informe gris"><span class="numero">{{ i.totales.canceladas }}</span><span class="etiqueta">{{ t.cifras.canceladas }}</span></div>
+      <div class="tarjeta cifra-informe destacada" [title]="t.asistenciaAyuda">
+        <span class="numero">{{ i.asistencia === null ? t.sinDato : i.asistencia + ' %' }}</span>
+        <span class="etiqueta">{{ t.cifras.asistencia }}</span>
+      </div>
+      <div class="tarjeta cifra-informe">
+        <span class="numero">{{ i.horaPico?.hora ?? t.sinDato }}</span>
+        <span class="etiqueta">{{ t.cifras.horaPico }}</span>
+      </div>
+    </section>
+
+    @if (i.totales.citas === 0 && i.totales.canceladas === 0) {
+      <p class="tarjeta vacio-grande"><span class="emoji" aria-hidden="true">📭</span><br />{{ t.sinCitas }}</p>
+    } @else {
+      <section class="tarjeta">
+        <h2>{{ t.distribucion }}</h2>
+        <div class="barra-estados" aria-hidden="true">
+          @for (s of segmentos; track s) {
+            @if (i.totales[s]) {
+              <span [class]="'segmento ' + s" [style.width.%]="parte(i.totales, s)"></span>
+            }
+          }
+        </div>
+        <ul class="leyenda-estados">
+          @for (s of segmentos; track s) {
+            <li><span [class]="'punto ' + s" aria-hidden="true"></span>{{ t.estados[s] }} <b>{{ i.totales[s] }}</b></li>
+          }
+          <li class="reprogramadas"><span aria-hidden="true">🔁</span>{{ t.cifras.reprogramadas }} <b>{{ i.totales.reprogramadas }}</b></li>
+        </ul>
+        <p class="suave ayuda-asistencia">{{ t.asistenciaAyuda }}</p>
+      </section>
+
+      <div class="rejilla-informe">
+        <section class="tarjeta">
+          <h2>{{ t.porDia }}</h2>
+          <ul class="barras-dia">
+            @for (d of i.porDia; track d.fecha) {
+              <li>
+                <span class="dia-barra"><b>{{ partesDelDia(d.fecha).semana }}</b> {{ partesDelDia(d.fecha).dia }} {{ partesDelDia(d.fecha).mes }}</span>
+                <span class="pista" aria-hidden="true">
+                  <span class="relleno" [style.width.%]="(d.citas / maxDia()) * 100">
+                    @for (s of segmentos; track s) {
+                      @if (d[s]) {
+                        <span [class]="'segmento ' + s" [style.width.%]="parte(d, s)"></span>
+                      }
+                    }
+                  </span>
+                </span>
+                <span class="cuenta-barra">
+                  {{ t.citasN(d.citas) }}
+                  @if (d.canceladas) {
+                    <small>· {{ t.canceladasN(d.canceladas) }}</small>
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="tarjeta">
+          <h2>{{ t.porHora }}</h2>
+          @if (i.porHora.length) {
+            <ul class="columnas-hora">
+              @for (h of i.porHora; track h.hora) {
+                <li [class.pico]="h.hora === i.horaPico?.hora">
+                  <span class="valor">{{ h.citas }}</span>
+                  <span class="columna" aria-hidden="true" [style.height.%]="(h.citas / maxHora()) * 100"></span>
+                  <span class="hora-columna">{{ h.hora }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="suave">{{ t.sinCitas }}</p>
+          }
+        </section>
+      </div>
+    }
+  } @else if (cargando()) {
+    <p class="tarjeta suave">{{ textos.comun.cargando }}</p>
+  }
+</main>

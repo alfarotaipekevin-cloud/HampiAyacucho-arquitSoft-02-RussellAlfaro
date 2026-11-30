@@ -12,3 +12,4 @@ Las reglas del proceso están en la [constitución](00-constitucion.md). Cada fu
 | [006](specs/006-cache-y-validacion/spec.md) | Caché de disponibilidad (ADR-004), OpenAPI y validación de calidad | HT05, HT06, HT07 | 4 (Sprint 2 del curso) | Implementada |
 | [007](specs/007-admision-qr/spec.md) | Admisión con QR: la recepción elige su servicio, lee la ficha y registra la llegada; pantalla de sala de espera para el televisor | HU14 | 4 (Sprint 2 del curso) | Implementada |
 | [008](specs/008-reprogramar-cita/spec.md) | Reprogramar cita a otro horario del mismo servicio, conservando el QR | HU15 | 4 (Sprint 2 del curso) | Implementada |
+| [009](specs/009-informes-personal/spec.md) | Informes de citas del servicio para el personal de salud (cifras, CSV, impresión) | HU16 | 5 | Implementada |
