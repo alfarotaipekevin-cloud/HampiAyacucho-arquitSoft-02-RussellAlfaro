@@ -1,7 +1,7 @@
 /**
  * Contrato OpenAPI 3.0 de la API Hampi (Sprint 2, actividad 4).
  * Se sirve en /api/docs (Swagger UI) y /api/docs/openapi.json.
- * Fuente: §5 de las specs 002, 003 y 004, §4 de la spec 005, y las specs 007 y 008.
+ * Fuente: §5 de las specs 002, 003 y 004, §4 de la spec 005, y las specs 007 a 010.
  * La prueba pruebas/api/openapi.test.ts falla si una ruta de Express no está documentada aquí.
  */
 
@@ -37,6 +37,7 @@ export const documentoOpenApi = {
     { name: 'Portal', description: 'Tarjetas de módulos del paciente (spec 003)' },
     { name: 'Disponibilidad', description: 'Catálogo y cupos libres, con caché Redis (spec 004, ADR-004)' },
     { name: 'Citas', description: 'Reserva, ficha, cancelación y mis citas (spec 005)' },
+    { name: 'Administración', description: 'Usuarios, personal por establecimiento, médicos y horarios (spec 010). Rol ADMINISTRADOR.' },
     { name: 'Admisión', description: 'Recepción: agenda del día por servicio, lectura del QR y registro de llegada (spec 007). Rol PERSONAL_SALUD.' },
   ],
   components: {
@@ -136,6 +137,37 @@ export const documentoOpenApi = {
         properties: {
           citaId: { type: 'string' }, codigo: { type: 'string' }, especialidad: { type: 'string' },
           establecimiento: { type: 'string' }, fechaHora: { type: 'string', format: 'date-time' }, estado: ref('EstadoCita'),
+        },
+      },
+      UsuarioAdmin: {
+        type: 'object',
+        description: 'Spec 010: cuenta vista por el administrador (nunca incluye la contraseña)',
+        properties: {
+          id: { type: 'string' }, dni: ref('Dni'), nombreCompleto: { type: 'string' }, rol: ref('Rol'),
+          celular: { type: 'string' }, correo: { type: 'string', nullable: true }, activo: { type: 'boolean' }, bloqueada: { type: 'boolean' },
+        },
+      },
+      Programacion: {
+        type: 'object',
+        description: 'Spec 010: horario de atención de un médico; de él salen los cupos de los próximos 30 días',
+        properties: {
+          id: { type: 'string', example: 'hra-ped' },
+          establecimiento: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' } } },
+          especialidad: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' } } },
+          medico: { type: 'string', example: 'Dra. Ana Torres' }, consultorio: { type: 'string', example: 'Consultorio 3' },
+          dias: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 }, example: [1, 2, 3, 4, 5, 6] },
+          diasTexto: { type: 'string' }, horaInicio: { type: 'string', example: '08:00' }, horaFin: { type: 'string', example: '13:00' },
+          duracionMin: { type: 'integer', example: 20 }, cuposPorDia: { type: 'integer' }, activa: { type: 'boolean' },
+          cuposLibres: { type: 'integer' }, citasReservadas: { type: 'integer' },
+        },
+      },
+      CambiosProgramacion: {
+        type: 'object',
+        properties: {
+          medico: { type: 'string' }, consultorio: { type: 'string' },
+          dias: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 } },
+          horaInicio: { type: 'string', pattern: '^\\d{2}:\\d{2}$' }, horaFin: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
+          duracionMin: { type: 'integer', minimum: 10, maximum: 60 }, activa: { type: 'boolean' },
         },
       },
       Modulo: {
@@ -443,6 +475,130 @@ export const documentoOpenApi = {
           200: { description: 'Cita atendida', content: json(ref('CitaDeAgenda')) },
           401: r401, 403: r403, 404: error('No existe o es de otro establecimiento', 'CITA_NO_EXISTE'),
           409: error('No se puede atender', 'SIN_LLEGADA', 'CITA_NO_RESERVADA'),
+        },
+      },
+    },
+    // Spec 010 · Administración (rol ADMINISTRADOR)
+    '/identidad/admin/resumen': {
+      get: {
+        tags: ['Administración'], summary: 'Cuentas por rol, bloqueadas y desactivadas (RAD-01)', security: conToken,
+        responses: {
+          200: { description: 'Resumen', content: json({ type: 'object', properties: { porRol: { type: 'object', additionalProperties: { type: 'integer' } }, bloqueadas: { type: 'integer' }, desactivadas: { type: 'integer' } } }) },
+          401: r401, 403: r403,
+        },
+      },
+    },
+    '/identidad/admin/usuarios': {
+      get: {
+        tags: ['Administración'], summary: 'Buscar cuentas por DNI o nombre y filtrar por rol (RAD-02; máximo 50)', security: conToken,
+        parameters: [query('buscar', 'DNI o parte del nombre', false, 'quispe'), query('rol', 'Rol', false, 'PERSONAL_SALUD')],
+        responses: {
+          200: { description: 'Cuentas', content: json({ type: 'object', properties: { total: { type: 'integer' }, usuarios: { type: 'array', items: ref('UsuarioAdmin') } } }) },
+          400: error('Rol inválido', 'ROL_INVALIDO'), 401: r401, 403: r403,
+        },
+      },
+      post: {
+        tags: ['Administración'], summary: 'Crear la cuenta de una persona del personal o de otro administrador (RAD-03)', security: conToken,
+        requestBody: {
+          required: true,
+          content: json({
+            type: 'object', required: ['dni', 'nombres', 'apellidoPaterno', 'celular', 'rol', 'contrasena'],
+            properties: {
+              dni: ref('Dni'), nombres: { type: 'string' }, apellidoPaterno: { type: 'string' }, apellidoMaterno: { type: 'string' },
+              celular: { type: 'string' }, correo: { type: 'string' }, rol: ref('Rol'), contrasena: { type: 'string' },
+            },
+          }, { dni: '70000090', nombres: 'Rosa', apellidoPaterno: 'Demo', apellidoMaterno: 'Hampi', celular: '999999999', rol: 'PERSONAL_SALUD', contrasena: 'Hampi2026' }),
+        },
+        responses: {
+          201: { description: 'Cuenta creada', content: json(ref('UsuarioAdmin')) },
+          400: error('Datos inválidos', 'DATOS_INVALIDOS', 'ROL_INVALIDO'), 401: r401, 403: r403, 409: error('El DNI ya tiene cuenta', 'CUENTA_EXISTENTE'),
+        },
+      },
+    },
+    '/identidad/admin/usuarios/{usuarioId}': {
+      patch: {
+        tags: ['Administración'], summary: 'Cambiar el rol o activar/desactivar una cuenta (RAD-04, RAD-05)', security: conToken,
+        parameters: [{ name: 'usuarioId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: json({ type: 'object', properties: { rol: ref('Rol'), activo: { type: 'boolean' } } }, { activo: false }) },
+        responses: {
+          200: { description: 'Cuenta actualizada', content: json(ref('UsuarioAdmin')) },
+          400: error('Datos inválidos', 'DATOS_INVALIDOS', 'ROL_INVALIDO'), 401: r401, 403: r403, 404: error('No existe', 'USUARIO_NO_EXISTE'),
+          409: error('No puedes quitarte tu propio acceso', 'PROPIA_CUENTA'),
+        },
+      },
+    },
+    '/identidad/admin/usuarios/{usuarioId}/desbloquear': {
+      post: {
+        tags: ['Administración'], summary: 'Quitar el bloqueo por intentos fallidos (RAD-05, RI-08)', security: conToken,
+        parameters: [{ name: 'usuarioId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Cuenta desbloqueada', content: json(ref('UsuarioAdmin')) }, 401: r401, 403: r403, 404: error('No existe', 'USUARIO_NO_EXISTE') },
+      },
+    },
+    '/identidad/admin/usuarios/{usuarioId}/contrasena': {
+      post: {
+        tags: ['Administración'], summary: 'Restablecer la contraseña de una cuenta (RAD-05, RI-05)', security: conToken,
+        parameters: [{ name: 'usuarioId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: json({ type: 'object', required: ['contrasena'], properties: { contrasena: { type: 'string' } } }, { contrasena: 'Nueva2026' }) },
+        responses: { 200: { description: 'Contraseña cambiada', content: json(ref('UsuarioAdmin')) }, 400: error('Contraseña débil', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'USUARIO_NO_EXISTE') },
+      },
+    },
+    '/citas/admin/resumen': {
+      get: {
+        tags: ['Administración'], summary: 'Citas de hoy y de los próximos 7 días, ocupación por establecimiento y horarios activos (RAD-01)', security: conToken,
+        responses: { 200: { description: 'Resumen', content: json({ type: 'object' }) }, 401: r401, 403: r403 },
+      },
+    },
+    '/citas/admin/catalogo': {
+      get: {
+        tags: ['Administración'], summary: 'Todas las especialidades y establecimientos', security: conToken,
+        responses: { 200: { description: 'Catálogo', content: json({ type: 'object', properties: { especialidades: { type: 'array', items: ref('Especialidad') }, establecimientos: { type: 'array', items: ref('Establecimiento') } } }) }, 401: r401, 403: r403 },
+      },
+    },
+    '/citas/admin/personal': {
+      get: {
+        tags: ['Administración'], summary: 'Establecimiento asignado a cada persona del personal de salud (RAD-06)', security: conToken,
+        responses: { 200: { description: 'Asignaciones', content: json({ type: 'array', items: { type: 'object', properties: { dni: ref('Dni'), establecimientoId: { type: 'string' } } } }) }, 401: r401, 403: r403 },
+      },
+    },
+    '/citas/admin/personal/{dni}': {
+      put: {
+        tags: ['Administración'], summary: 'Asignar (o quitar, con null) el establecimiento de una persona del personal (RAD-06)', security: conToken,
+        parameters: [{ name: 'dni', in: 'path', required: true, schema: ref('Dni') }],
+        requestBody: { required: true, content: json({ type: 'object', properties: { establecimientoId: { type: 'string', nullable: true } } }, { establecimientoId: 'hah' }) },
+        responses: {
+          200: { description: 'Asignación guardada', content: json({ type: 'object', properties: { dni: ref('Dni'), establecimientoId: { type: 'string', nullable: true } } }) },
+          400: error('DNI inválido', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('El establecimiento no existe', 'ESTABLECIMIENTO_NO_EXISTE'),
+        },
+      },
+    },
+    '/citas/admin/programaciones': {
+      get: {
+        tags: ['Administración'], summary: 'Médicos y horarios de atención, con sus cupos libres y citas reservadas (RAD-10)', security: conToken,
+        parameters: [query('establecimientoId', 'Solo de un establecimiento', false, 'hra')],
+        responses: { 200: { description: 'Horarios', content: json({ type: 'array', items: ref('Programacion') }) }, 401: r401, 403: r403 },
+      },
+      post: {
+        tags: ['Administración'], summary: 'Crear un horario y generar sus cupos de los próximos 30 días (RAD-07, RAD-09)', security: conToken,
+        requestBody: {
+          required: true,
+          content: json({ allOf: [{ type: 'object', required: ['establecimientoId', 'especialidadId', 'medico', 'consultorio', 'dias', 'horaInicio', 'horaFin', 'duracionMin'], properties: { establecimientoId: { type: 'string' }, especialidadId: { type: 'string' } } }, ref('CambiosProgramacion')] },
+            { establecimientoId: 'hah', especialidadId: 'car', medico: 'Dr. Mario Huamán', consultorio: 'Consultorio 6', dias: [2, 4], horaInicio: '14:00', horaFin: '17:00', duracionMin: 30 }),
+        },
+        responses: {
+          201: { description: 'Horario creado', content: json(ref('Programacion')) },
+          400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'ESTABLECIMIENTO_NO_EXISTE', 'ESPECIALIDAD_NO_EXISTE'),
+        },
+      },
+    },
+    '/citas/admin/programaciones/{programacionId}': {
+      patch: {
+        tags: ['Administración'], summary: 'Cambiar médico, consultorio, días, horas o duración, o activar/desactivar (RAD-08, RAD-09)', security: conToken,
+        description: 'Los cupos libres que ya no entran en el horario se anulan; las citas reservadas se conservan.',
+        parameters: [{ name: 'programacionId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: json(ref('CambiosProgramacion'), { activa: false }) },
+        responses: {
+          200: { description: 'Horario actualizado', content: json(ref('Programacion')) },
+          400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'PROGRAMACION_NO_EXISTE'),
         },
       },
     },

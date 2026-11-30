@@ -7,7 +7,8 @@ import { ConsultarMisCitasUseCase } from './aplicacion/consultar-mis-citas.use-c
 import { ConstructorFicha, ExportadorFicha } from './aplicacion/ficha-cita';
 import { ReservarCitaUseCase } from './aplicacion/reservar-cita.use-case';
 import { ReprogramarCitaUseCase } from './aplicacion/reprogramar-cita.use-case';
-import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal } from './dominio/repositorios';
+import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal, RepositorioProgramaciones, RepositorioResumenAdmin } from './dominio/repositorios';
+import { AdministracionCitasUseCase } from './aplicacion/administracion-citas.use-case';
 import { AdmisionUseCase } from './aplicacion/admision.use-case';
 import { InformeCitasUseCase } from './aplicacion/informe-citas.use-case';
 import { DirectorioPacientes, GeneradorQR, Notificador, ValidadorIdentidad } from './dominio/servicios-externos';
@@ -18,6 +19,8 @@ export interface DependenciasCitas {
   cupos: RepositorioCupos;
   citas: RepositorioCitas;
   personal: RepositorioPersonal;
+  programaciones: RepositorioProgramaciones;
+  resumenAdmin: RepositorioResumenAdmin;
   identidad: ValidadorIdentidad;
   notificador: Notificador;
   pacientes: DirectorioPacientes;
@@ -61,12 +64,14 @@ export function crearModuloCitas(d: DependenciasCitas) {
       exportador: d.exportador,
       admision: new AdmisionUseCase(d.citas, d.catalogo, d.personal, d.pacientes, d.reloj),
       informe: new InformeCitasUseCase(d.citas, d.catalogo, d.personal, d.reloj),
+      administracion: new AdministracionCitasUseCase(d.catalogo, d.programaciones, d.personal, d.resumenAdmin, d.reloj),
     },
     {
       autenticar: d.autenticar,
       soloPacientes: d.autorizarRol('PACIENTE'),
       verCatalogo: d.autorizarRol('PACIENTE', 'PERSONAL_SALUD'),
       soloPersonal: d.autorizarRol('PERSONAL_SALUD'),
+      soloAdministrador: d.autorizarRol('ADMINISTRADOR'),
     },
   );
   return { rutas, tarjetas: [TARJETA_CITAS, TARJETA_ADMISION] };

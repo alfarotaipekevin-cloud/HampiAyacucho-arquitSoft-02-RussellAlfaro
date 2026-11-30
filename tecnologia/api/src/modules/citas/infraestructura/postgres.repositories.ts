@@ -5,7 +5,10 @@ import { Especialidad, Establecimiento } from '../dominio/catalogo';
 import { Cita } from '../dominio/cita';
 import { Cupo, EstadoCupo } from '../dominio/cupo';
 import { EstadoCita, EstadoNotificacion } from '../dominio/estado-cita';
-import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal } from '../dominio/repositorios';
+import { DIAS_DE_CUPOS, DatosProgramacion, Programacion } from '../dominio/programacion';
+import {
+  RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal, RepositorioProgramaciones, RepositorioResumenAdmin, UsoProgramacion,
+} from '../dominio/repositorios';
 
 const COLUMNAS_ESTABLECIMIENTO = 'id, nombre, nombre_corto AS "nombreCorto", nivel, provincia, direccion';
 
@@ -20,6 +23,11 @@ export class CatalogoPostgresRepository implements RepositorioCatalogo {
   async especialidad(id: string) {
     const { rows } = await this.bd.query<Especialidad>('SELECT id, nombre FROM especialidades WHERE id = $1', [id]);
     return rows[0] ?? null;
+  }
+
+  async establecimientos() {
+    const { rows } = await this.bd.query<Establecimiento>(`SELECT ${COLUMNAS_ESTABLECIMIENTO} FROM establecimientos ORDER BY nombre`);
+    return rows;
   }
 
   async establecimiento(id: string) {
@@ -48,6 +56,10 @@ export class CatalogoPostgresRepository implements RepositorioCatalogo {
     return rows;
   }
 }
+
+/** Spec 010 · RAD-09: un cupo que se libera queda ANULADO si su programación está desactivada. */
+const LIBERAR_CUPO = `CASE WHEN $2 = 'DISPONIBLE' AND EXISTS (
+    SELECT 1 FROM programaciones p WHERE p.id = cupos.programacion_id AND NOT p.activa) THEN 'ANULADO' ELSE $2 END`;
 
 const COLUMNAS_CUPO = `c.id, c.establecimiento_id AS "establecimientoId", c.especialidad_id AS "especialidadId",
   c.consultorio, c.medico, c.fecha_hora AS "fechaHora", c.duracion_min AS "duracionMin", c.estado`;
@@ -155,7 +167,8 @@ export class CitasPostgresRepository implements RepositorioCitas {
       await cliente.query('BEGIN');
       await cliente.query('UPDATE citas SET estado = $2, notificacion = $3, llegada_en = $4 WHERE id = $1',
         [cita.id, cita.estado, cita.notificacion, cita.llegadaEn]);
-      await cliente.query('UPDATE cupos SET estado = $2 WHERE id = $1', [cita.cupo.id, cita.cupo.estaDisponible() ? 'DISPONIBLE' : 'OCUPADO']);
+      // Spec 010 · RAD-09: si el horario del médico se desactivó, el cupo que se libera queda ANULADO.
+      await cliente.query(`UPDATE cupos SET estado = ${LIBERAR_CUPO} WHERE id = $1`, [cita.cupo.id, cita.cupo.estaDisponible() ? 'DISPONIBLE' : 'OCUPADO']);
       await cliente.query('COMMIT');
     } catch (e) {
       await cliente.query('ROLLBACK');
@@ -189,7 +202,7 @@ export class CitasPostgresRepository implements RepositorioCitas {
       if (movida.rowCount !== 1) {
         throw new ReglaNegocioError('CITA_CAMBIADA', 'La cita cambió mientras la reprogramabas; vuelve a intentarlo');
       }
-      await cliente.query(`UPDATE cupos SET estado = 'DISPONIBLE' WHERE id = $1`, [cupoAnteriorId]);
+      await cliente.query(`UPDATE cupos SET estado = ${LIBERAR_CUPO} WHERE id = $1`, [cupoAnteriorId, 'DISPONIBLE']);
       await cliente.query('COMMIT');
     } catch (e: any) {
       await cliente.query('ROLLBACK');
@@ -234,5 +247,132 @@ export class PersonalPostgresRepository implements RepositorioPersonal {
     const { rows } = await this.bd.query<{ establecimiento_id: string }>(
       'SELECT establecimiento_id FROM personal_establecimiento WHERE dni = $1', [dni]);
     return rows[0]?.establecimiento_id ?? null;
+  }
+
+  async asignaciones() {
+    const { rows } = await this.bd.query<{ dni: string; establecimientoId: string }>(
+      'SELECT dni, establecimiento_id AS "establecimientoId" FROM personal_establecimiento ORDER BY dni');
+    return rows;
+  }
+
+  async asignar(dni: string, establecimientoId: string | null) {
+    if (establecimientoId) {
+      await this.bd.query(
+        `INSERT INTO personal_establecimiento (dni, establecimiento_id) VALUES ($1, $2)
+         ON CONFLICT (dni) DO UPDATE SET establecimiento_id = EXCLUDED.establecimiento_id`, [dni, establecimientoId]);
+    } else {
+      await this.bd.query('DELETE FROM personal_establecimiento WHERE dni = $1', [dni]);
+    }
+  }
+}
+
+/** Columnas de programaciones con los nombres de DatosProgramacion (también la usa la semilla). */
+export const COLUMNAS_PROGRAMACION = `id, establecimiento_id AS "establecimientoId", especialidad_id AS "especialidadId", medico, consultorio,
+  dias::int[] AS dias, hora_inicio AS "horaInicio", hora_fin AS "horaFin", duracion_min AS "duracionMin", activa`;
+
+export class ProgramacionesPostgresRepository implements RepositorioProgramaciones {
+  constructor(private readonly bd: Pool) {}
+
+  async listar(establecimientoId?: string) {
+    const { rows } = await this.bd.query<DatosProgramacion>(
+      `SELECT ${COLUMNAS_PROGRAMACION} FROM programaciones WHERE $1::text IS NULL OR establecimiento_id = $1`,
+      [establecimientoId ?? null]);
+    return rows.map((f) => Programacion.restaurar(f));
+  }
+
+  async buscarPorId(id: string) {
+    const { rows } = await this.bd.query<DatosProgramacion>(`SELECT ${COLUMNAS_PROGRAMACION} FROM programaciones WHERE id = $1`, [id]);
+    return rows[0] ? Programacion.restaurar(rows[0]) : null;
+  }
+
+  /** RAD-09 en una transacción: si algo falla, ni la programación ni sus cupos cambian. */
+  async guardar(programacion: Programacion, ahora: Date) {
+    const p = programacion.instantanea();
+    const cupos = programacion.cuposDesde(ahora);
+    const cliente = await this.bd.connect();
+    try {
+      await cliente.query('BEGIN');
+      await cliente.query('INSERT INTO ofertas VALUES ($1, $2) ON CONFLICT DO NOTHING', [p.establecimientoId, p.especialidadId]);
+      await cliente.query(
+        `INSERT INTO programaciones (id, establecimiento_id, especialidad_id, medico, consultorio, dias, hora_inicio, hora_fin, duracion_min, activa, actualizada_en)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+         ON CONFLICT (id) DO UPDATE SET medico = $4, consultorio = $5, dias = $6, hora_inicio = $7, hora_fin = $8,
+           duracion_min = $9, activa = $10, actualizada_en = now()`,
+        [p.id, p.establecimientoId, p.especialidadId, p.medico, p.consultorio, p.dias, p.horaInicio, p.horaFin, p.duracionMin, p.activa]);
+      // 1) Médico y consultorio nuevos en todos los cupos futuros (también en los que ya tienen cita).
+      await cliente.query(
+        'UPDATE cupos SET medico = $2, consultorio = $3 WHERE programacion_id = $1 AND fecha_hora > $4',
+        [p.id, p.medico, p.consultorio, ahora]);
+      // 2) Los cupos libres que ya no están en el horario se anulan.
+      await cliente.query(
+        `UPDATE cupos SET estado = 'ANULADO' WHERE programacion_id = $1 AND estado = 'DISPONIBLE' AND fecha_hora > $2
+           AND NOT (id = ANY($3::text[]))`,
+        [p.id, ahora, cupos.map((c) => c.id)]);
+      // 3) Los del horario nuevo se crean, o se reactivan si estaban anulados.
+      for (let i = 0; i < cupos.length; i += 500) {
+        const lote = cupos.slice(i, i + 500);
+        await cliente.query(
+          `INSERT INTO cupos (id, establecimiento_id, especialidad_id, consultorio, medico, fecha_hora, duracion_min, estado, programacion_id)
+           SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::timestamptz[], $7::int[], $8::text[], $9::text[])
+           ON CONFLICT (id) DO UPDATE SET estado = 'DISPONIBLE' WHERE cupos.estado = 'ANULADO' AND cupos.fecha_hora > $10`,
+          [lote.map((c) => c.id), lote.map((c) => c.establecimientoId), lote.map((c) => c.especialidadId),
+            lote.map((c) => c.consultorio), lote.map((c) => c.medico), lote.map((c) => c.fechaHora),
+            lote.map((c) => c.duracionMin), lote.map((c) => c.estado), lote.map((c) => c.programacionId), ahora]);
+      }
+      await cliente.query('COMMIT');
+    } catch (e) {
+      await cliente.query('ROLLBACK');
+      throw e;
+    } finally {
+      cliente.release();
+    }
+    return (await this.uso([p.id], ahora)).get(p.id)!;
+  }
+
+  async uso(ids: string[], ahora: Date) {
+    const uso = new Map<string, UsoProgramacion>(ids.map((id) => [id, { cuposLibres: 0, citasReservadas: 0 }]));
+    if (!ids.length) return uso;
+    const { rows } = await this.bd.query<{ id: string; libres: number; reservadas: number }>(
+      `SELECT c.programacion_id AS id,
+         count(*) FILTER (WHERE c.estado = 'DISPONIBLE')::int AS libres,
+         count(ci.id)::int AS reservadas
+       FROM cupos c LEFT JOIN citas ci ON ci.cupo_id = c.id AND ci.estado = 'RESERVADA'
+       WHERE c.programacion_id = ANY($1::text[]) AND c.fecha_hora > $2 AND c.fecha_hora < $3
+       GROUP BY c.programacion_id`,
+      [ids, ahora, sumarDias(ahora, DIAS_DE_CUPOS)]);
+    for (const f of rows) uso.set(f.id, { cuposLibres: f.libres, citasReservadas: f.reservadas });
+    return uso;
+  }
+}
+
+/** Spec 010 · RAD-01: cifras del resumen en dos consultas agregadas. */
+export class ResumenAdminPostgres implements RepositorioResumenAdmin {
+  constructor(private readonly bd: Pool) {}
+
+  async resumen(hoy: string, ahora: Date) {
+    const inicio = inicioDelDiaEnLima(hoy);
+    const fin7 = sumarDias(inicio, 7);
+    const { rows: [c] } = await this.bd.query<Record<string, number>>(
+      `SELECT
+         count(*) FILTER (WHERE ci.dia_lima = $1 AND ci.estado <> 'CANCELADA')::int AS citas,
+         count(*) FILTER (WHERE ci.dia_lima = $1 AND ci.estado = 'RESERVADA' AND ci.llegada_en IS NULL)::int AS "porLlegar",
+         count(*) FILTER (WHERE ci.dia_lima = $1 AND ci.estado = 'RESERVADA' AND ci.llegada_en IS NOT NULL)::int AS "enEspera",
+         count(*) FILTER (WHERE ci.dia_lima = $1 AND ci.estado = 'ATENDIDA')::int AS atendidas,
+         count(*) FILTER (WHERE ci.dia_lima = $1 AND ci.estado = 'CANCELADA')::int AS canceladas,
+         count(*) FILTER (WHERE ci.estado = 'RESERVADA' AND c.fecha_hora >= $2 AND c.fecha_hora < $3)::int AS proximos
+       FROM citas ci JOIN cupos c ON c.id = ci.cupo_id
+       WHERE ci.dia_lima BETWEEN $1::date AND $1::date + 7`,
+      [hoy, ahora, fin7]);
+    const { rows: ocupacion } = await this.bd.query<{ establecimientoId: string; cupos: number; ocupados: number }>(
+      `SELECT establecimiento_id AS "establecimientoId", count(*)::int AS cupos,
+         count(*) FILTER (WHERE estado = 'OCUPADO')::int AS ocupados
+       FROM cupos WHERE estado <> 'ANULADO' AND fecha_hora >= $1 AND fecha_hora < $2
+       GROUP BY establecimiento_id`,
+      [inicio, fin7]);
+    return {
+      hoy: { citas: c.citas, porLlegar: c.porLlegar, enEspera: c.enEspera, atendidas: c.atendidas, canceladas: c.canceladas },
+      proximos7Dias: c.proximos,
+      ocupacion,
+    };
   }
 }

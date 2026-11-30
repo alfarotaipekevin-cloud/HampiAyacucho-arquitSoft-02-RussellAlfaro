@@ -15,6 +15,19 @@ export interface DatosUsuario {
   rol: Rol;
   intentosFallidos: number;
   bloqueadoHasta: Date | null;
+  /** Spec 010 · RAD-04: una cuenta desactivada no puede iniciar sesión. Por defecto, activa. */
+  activo?: boolean;
+}
+
+/** Spec 010 · RAD-03: datos con los que el administrador crea una cuenta del personal. */
+export interface NuevaCuentaPersonal {
+  dni: string;
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  celular: string;
+  correo: string | null;
+  rol: Rol;
 }
 
 /** Entidad: cuenta de una persona en Hampi. Aplica RI-08 (bloqueo por intentos fallidos). */
@@ -41,8 +54,16 @@ export class Usuario {
     });
   }
 
+  /** RAD-03: cuenta creada por el administrador (no pasa por RENIEC: los datos los ingresa él). */
+  static crearPorAdministrador(d: NuevaCuentaPersonal, hashContrasena: string): Usuario {
+    return new Usuario({
+      id: randomUUID(), ...d, fechaNacimiento: '1990-01-01', hashContrasena,
+      intentosFallidos: 0, bloqueadoHasta: null, activo: true,
+    });
+  }
+
   static restaurar(datos: DatosUsuario): Usuario {
-    return new Usuario({ ...datos });
+    return new Usuario({ ...datos, activo: datos.activo ?? true });
   }
 
   get id() { return this.datos.id; }
@@ -51,6 +72,8 @@ export class Usuario {
   get celular() { return this.datos.celular; }
   get hashContrasena() { return this.datos.hashContrasena; }
   get bloqueadoHasta() { return this.datos.bloqueadoHasta; }
+  get activo() { return this.datos.activo !== false; }
+  get correo() { return this.datos.correo; }
 
   get nombreCompleto(): string {
     return `${this.datos.nombres} ${this.datos.apellidoPaterno} ${this.datos.apellidoMaterno}`;
@@ -72,6 +95,21 @@ export class Usuario {
   /** HU11: la nueva contraseña también desbloquea la cuenta. */
   cambiarContrasena(nuevoHash: string): void {
     this.datos.hashContrasena = nuevoHash;
+    this.registrarIngresoExitoso();
+  }
+
+  /** Spec 010 · RAD-05. */
+  cambiarRol(rol: Rol): void {
+    this.datos.rol = rol;
+  }
+
+  /** Spec 010 · RAD-04. */
+  cambiarActivo(activo: boolean): void {
+    this.datos.activo = activo;
+  }
+
+  /** Spec 010 · RAD-05: el administrador quita el bloqueo de RI-08. */
+  desbloquear(): void {
     this.registrarIngresoExitoso();
   }
 

@@ -8,6 +8,7 @@ import { ReservarCitaUseCase } from '../aplicacion/reservar-cita.use-case';
 import { ReprogramarCitaUseCase } from '../aplicacion/reprogramar-cita.use-case';
 import { AdmisionUseCase } from '../aplicacion/admision.use-case';
 import { InformeCitasUseCase } from '../aplicacion/informe-citas.use-case';
+import { AdministracionCitasUseCase } from '../aplicacion/administracion-citas.use-case';
 
 interface CasosDeUso {
   disponibilidad: ConsultarDisponibilidadUseCase;
@@ -18,6 +19,7 @@ interface CasosDeUso {
   exportador: ExportadorFicha;
   admision: AdmisionUseCase;
   informe: InformeCitasUseCase;
+  administracion: AdministracionCitasUseCase;
 }
 
 interface Seguridad {
@@ -25,6 +27,7 @@ interface Seguridad {
   soloPacientes: RequestHandler;
   verCatalogo: RequestHandler;
   soloPersonal: RequestHandler;
+  soloAdministrador: RequestHandler;
 }
 
 /** Rutas /api/v1/citas (specs 004 y 005). */
@@ -46,6 +49,29 @@ export function crearRutasCitas(casos: CasosDeUso, s: Seguridad): Router {
   rutas.get('/cupos/fechas', s.verCatalogo, async (req, res) => {
     const { especialidadId, establecimientoId } = req.query;
     res.json(await casos.disponibilidad.fechas({ especialidadId, establecimientoId }));
+  });
+
+  // Spec 010 · administración: resumen, personal por establecimiento, médicos y horarios
+  rutas.get('/admin/resumen', s.soloAdministrador, async (_req, res) => {
+    res.json(await casos.administracion.resumen());
+  });
+  rutas.get('/admin/catalogo', s.soloAdministrador, async (_req, res) => {
+    res.json(await casos.administracion.catalogoCompleto());
+  });
+  rutas.get('/admin/personal', s.soloAdministrador, async (_req, res) => {
+    res.json(await casos.administracion.listarPersonal());
+  });
+  rutas.put('/admin/personal/:dni', s.soloAdministrador, async (req, res) => {
+    res.json(await casos.administracion.asignarPersonal(String(req.params.dni), req.body?.establecimientoId ?? null));
+  });
+  rutas.get('/admin/programaciones', s.soloAdministrador, async (req, res) => {
+    res.json(await casos.administracion.listarProgramaciones(req.query.establecimientoId));
+  });
+  rutas.post('/admin/programaciones', s.soloAdministrador, async (req, res) => {
+    res.status(201).json(await casos.administracion.crearProgramacion(req.body ?? {}));
+  });
+  rutas.patch('/admin/programaciones/:programacionId', s.soloAdministrador, async (req, res) => {
+    res.json(await casos.administracion.cambiarProgramacion(String(req.params.programacionId), req.body ?? {}));
   });
 
   // Spec 007 · admisión con QR (antes de /:citaId para que "admision" no se lea como un id)

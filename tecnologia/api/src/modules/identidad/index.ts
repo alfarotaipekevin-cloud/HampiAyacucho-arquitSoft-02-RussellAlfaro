@@ -1,5 +1,5 @@
 // API pública del módulo Identidad: lo único que otros módulos y app.ts pueden importar.
-export { crearModuloIdentidad } from './identidad.module';
+export { crearModuloIdentidad, TARJETA_ADMINISTRACION } from './identidad.module';
 export type { ModuloIdentidad, DependenciasIdentidad } from './identidad.module';
 export type { PerfilUsuario } from './aplicacion/consultar-perfil.use-case';
 export { UsuariosMemoriaRepository } from './infraestructura/usuarios-memoria.repository';

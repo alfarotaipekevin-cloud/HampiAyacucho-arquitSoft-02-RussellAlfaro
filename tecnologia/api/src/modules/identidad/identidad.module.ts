@@ -1,3 +1,4 @@
+import { Rol } from '../../shared/dominio/usuario-autenticado';
 import { Reloj } from '../../shared/dominio/reloj';
 import { ConsultarPerfilUseCase } from './aplicacion/consultar-perfil.use-case';
 import { IniciarSesionUseCase } from './aplicacion/iniciar-sesion.use-case';
@@ -9,6 +10,7 @@ import { EmisorTokens } from './dominio/emisor-tokens';
 import { Hasheador } from './dominio/hasheador';
 import { RegistroCivil } from './dominio/registro-civil';
 import { RepositorioUsuarios } from './dominio/repositorio-usuarios';
+import { AdministrarUsuariosUseCase } from './aplicacion/administrar-usuarios.use-case';
 import { crearRutasIdentidad } from './presentacion/identidad.routes';
 import { autorizarRol, crearAutenticarJwt } from './presentacion/middlewares';
 
@@ -21,6 +23,16 @@ export interface DependenciasIdentidad {
   emisor: EmisorTokens;
   reloj: Reloj;
 }
+
+/** Spec 010: tarjeta del panel de administración en el portal (RP-04). */
+export const TARJETA_ADMINISTRACION = {
+  clave: 'administracion',
+  nombre: 'Administración',
+  descripcion: 'Usuarios, personal por establecimiento, médicos y horarios de atención',
+  estado: 'ACTIVO' as const,
+  ruta: '/administracion',
+  roles: ['ADMINISTRADOR'] as Rol[],
+};
 
 /** Raíz de composición del módulo Identidad. */
 export function crearModuloIdentidad(d: DependenciasIdentidad) {
@@ -35,8 +47,10 @@ export function crearModuloIdentidad(d: DependenciasIdentidad) {
       iniciarSesion: new IniciarSesionUseCase(d.usuarios, d.hasheador, d.emisor, d.reloj),
       consultarPerfil,
       recuperarContrasena: new RecuperarContrasenaUseCase(d.usuarios, d.codigos, d.mensajero, d.hasheador, d.reloj),
+      administrarUsuarios: new AdministrarUsuariosUseCase(d.usuarios, d.hasheador, d.reloj),
     },
     autenticarJwt,
+    autorizarRol('ADMINISTRADOR'),
   );
 
   return {

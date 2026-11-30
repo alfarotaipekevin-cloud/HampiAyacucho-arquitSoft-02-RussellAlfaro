@@ -1,11 +1,12 @@
 import { Pool } from 'pg';
 import { sembrarCitasDelDia } from './db/citas-demo';
-import { CONTRASENA_DEMO, ESPECIALIDADES, ESTABLECIMIENTOS, OFERTAS, PERSONAL_DEMO, USUARIOS_DEMO, generarCupos, sembrarPostgres } from './db/semilla';
+import { CONTRASENA_DEMO, ESPECIALIDADES, ESTABLECIMIENTOS, OFERTAS, PERSONAL_DEMO, PROGRAMACIONES_SEMILLA, USUARIOS_DEMO, generarCupos, sembrarPostgres } from './db/semilla';
 import { migrar } from './db/migrador';
 import { Infraestructura } from './app';
 import {
   CatalogoMemoriaRepository, CatalogoPostgresRepository, CitasMemoriaRepository, CitasPostgresRepository,
-  CuposMemoriaRepository, CuposPostgresRepository, PersonalMemoriaRepository, PersonalPostgresRepository, PdfFichaAdapter, PideValidadorAdapter, QrPngAdapter, SmsNotificadorAdapter,
+  CuposMemoriaRepository, CuposPostgresRepository, PersonalMemoriaRepository, PersonalPostgresRepository, PdfFichaAdapter,
+  ProgramacionesMemoriaRepository, ProgramacionesPostgresRepository, ResumenAdminMemoria, ResumenAdminPostgres, PideValidadorAdapter, QrPngAdapter, SmsNotificadorAdapter,
 } from './modules/citas';
 import {
   CodigosMemoriaRepository, CodigosPostgresRepository, EmisorJwt, HasheadorBcrypt, RegistroCivilPideAdapter, SmsMensajeroAdapter, Usuario, UsuariosMemoriaRepository, UsuariosPostgresRepository,
@@ -13,7 +14,7 @@ import {
 import { Cache } from './shared/dominio/cache';
 import { Reloj, relojDelSistema } from './shared/dominio/reloj';
 import { CacheMemoria } from './shared/infraestructura/cache-memoria';
-import { CitasConInvalidacionRepository, CuposConCacheRepository } from './modules/citas/infraestructura/cache-cupos';
+import { CitasConInvalidacionRepository, CuposConCacheRepository, ProgramacionesConInvalidacionRepository } from './modules/citas/infraestructura/cache-cupos';
 import { ClientePide, ConfiguracionPide } from './shared/infraestructura/cliente-pide';
 import { ClienteSms, ConfiguracionSms } from './shared/infraestructura/cliente-sms';
 
@@ -59,13 +60,16 @@ export async function crearInfraestructuraMemoria(c: ConfiguracionInfraestructur
     }));
   }
   const cupos = new CuposMemoriaRepository(generarCupos(comunes.reloj.ahora()));
+  const citas = new CitasMemoriaRepository(cupos);
+  const catalogo = new CatalogoMemoriaRepository(ESPECIALIDADES, ESTABLECIMIENTOS, OFERTAS);
   return {
     ...comunes,
     usuarios,
     codigos: new CodigosMemoriaRepository(),
-    catalogo: new CatalogoMemoriaRepository(ESPECIALIDADES, ESTABLECIMIENTOS, OFERTAS),
+    catalogo,
     personal: new PersonalMemoriaRepository(PERSONAL_DEMO),
-    ...conCache(cupos, new CitasMemoriaRepository(cupos), c.cache ?? new CacheMemoria()),
+    resumenAdmin: new ResumenAdminMemoria(cupos, citas),
+    ...conCache(cupos, citas, new ProgramacionesMemoriaRepository(PROGRAMACIONES_SEMILLA, cupos, citas, catalogo), c.cache ?? new CacheMemoria()),
   };
 }
 
@@ -91,15 +95,17 @@ export async function crearInfraestructuraPostgres(c: ConfiguracionInfraestructu
     codigos: new CodigosPostgresRepository(bd),
     catalogo: new CatalogoPostgresRepository(bd),
     personal: new PersonalPostgresRepository(bd),
-    ...conCache(new CuposPostgresRepository(bd), new CitasPostgresRepository(bd), c.cache ?? new CacheMemoria()),
+    resumenAdmin: new ResumenAdminPostgres(bd),
+    ...conCache(new CuposPostgresRepository(bd), new CitasPostgresRepository(bd), new ProgramacionesPostgresRepository(bd), c.cache ?? new CacheMemoria()),
   };
 }
 
 /** Envuelve los repositorios con la caché (patrón Decorator): los casos de uso no cambian. */
-function conCache(cupos: Infraestructura['cupos'], citas: Infraestructura['citas'], cache: Cache) {
+function conCache(cupos: Infraestructura['cupos'], citas: Infraestructura['citas'], programaciones: Infraestructura['programaciones'], cache: Cache) {
   return {
     cache,
     cupos: new CuposConCacheRepository(cupos, cache),
     citas: new CitasConInvalidacionRepository(citas, cache),
+    programaciones: new ProgramacionesConInvalidacionRepository(programaciones, cache),
   };
 }
