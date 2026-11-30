@@ -1,7 +1,7 @@
 # Nivel 2 · Diagrama de contenedores
 
 > **Proyecto:** Hampi Ayacucho  
-> **Modelo:** C4 · Nivel 2 de 4 · **Versión:** 1.0
+> **Modelo:** C4 · Nivel 2 de 4 · **Versión:** 1.1 (30/11/2026: se agrega la implementación desplegada, §5)
 
 ---
 
@@ -82,3 +82,25 @@ Abrir la caja «Hampi Ayacucho» del nivel 1 y mostrar los **contenedores** que 
 ## 7. Despliegue previsto
 
 La API Hampi es **sin estado**, por lo que se ejecutan **al menos dos instancias** detrás de un balanceador de carga. Así se atiende el escalamiento horizontal (EQ-03) y la disponibilidad ante la caída de una instancia (EQ-02).
+
+---
+
+## 5. Implementación desplegada (Sprint 3 del curso)
+
+Para el alcance actual (Identidad, Portal y Citas), los contenedores quedaron así en la nube:
+
+| Contenedor del diseño | Implementación desplegada | Plataforma |
+| :--- | :--- | :--- |
+| Aplicación web | SPA Angular 21 (español) | **Vercel** |
+| API Hampi | `hampi-api`: Node.js 22 + Express, monolito modular | **Render** (Docker) |
+| Base de datos principal | PostgreSQL `neondb` | **Neon** |
+| Réplica de lectura | No se desplegó: los informes del alcance actual son pequeños (spec 009) | — |
+| Caché | En memoria dentro de la API (Redis solo en local y en la prueba de carga) | — |
+| PIDE / RENIEC | `hampi-mock-pide-reniec` (simulador con el mismo contrato) | **Render** (Docker) |
+| Servicio de mensajería | `hampi-mock-sms` (simulador) | **Render** (Docker) |
+| RENHICE - MINSA | Fuera del alcance actual (HCE) | — |
+
+![Diagrama de despliegue en la nube](../../img/despliegue-nube.png)
+
+Detalle, configuración y flujo de integración: [08-integracion-despliegue/01-arquitectura-desplegada.md](../08-integracion-despliegue/01-arquitectura-desplegada.md).
+

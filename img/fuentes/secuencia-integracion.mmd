@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    actor P as Paciente
+    participant W as Web (Vercel)
+    participant A as API (Render)
+    participant R as Simulador RENIEC (Render)
+    participant D as PostgreSQL (Neon)
+    participant S as Simulador SMS (Render)
+    actor E as Personal de salud
+
+    Note over P,D: 1 · Crear cuenta e ingresar (spec 002)
+    P->>W: DNI + fecha de nacimiento
+    W->>A: POST /api/v1/identidad/registro/verificar
+    A->>R: POST /reniec/consulta-dni
+    R-->>A: persona válida (coResultado 0000)
+    P->>W: celular + contraseña
+    W->>A: POST /api/v1/identidad/registro
+    A->>D: INSERT usuario (contraseña con bcrypt)
+    W->>A: POST /api/v1/identidad/sesion
+    A-->>W: token JWT (rol PACIENTE)
+
+    Note over P,S: 2 · Reservar cita (specs 004 y 005)
+    W->>A: GET /citas/cupos (con JWT)
+    A->>D: SELECT cupos disponibles (índice cupos_busqueda)
+    P->>W: elige especialidad, día y hora
+    W->>A: POST /api/v1/citas {cupoId}
+    A->>D: UPDATE cupo ... WHERE estado = 'DISPONIBLE' + INSERT cita (una transacción)
+    A->>S: POST SMS "Hampi: cita HAMPI-XXXXXXXX"
+    A-->>W: ficha con código QR
+
+    Note over E,D: 3 · Admisión e informes (specs 007 y 009)
+    E->>W: lee el QR de la ficha
+    W->>A: POST /citas/admision/{id}/llegada (rol PERSONAL_SALUD)
+    A->>D: UPDATE cita: llegada registrada
+    W->>A: GET /citas/admision/informe
+    A->>D: citas del servicio por día
+    A-->>W: cifras sin datos de pacientes

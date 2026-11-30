@@ -24,8 +24,10 @@ Docente: Ing. Lizbeth Jaico Quispe
 │   ├── 04-modelo-c4/                Niveles 1 a 4 del modelo C4
 │   ├── 05-desarrollo-sdd/           Constitución SDD y especificaciones (specs) del módulo de citas
 │   ├── 06-scrum/                    Roadmap y despliegue, product backlog, DoR/DoD y sprints
-│   └── 07-validacion-calidad/       Sprint 2 del curso: BD y caché, Jest y cobertura, validación EQ-01…EQ-06
+│   ├── 07-validacion-calidad/       Sprint 2 del curso: BD y caché, Jest y cobertura, validación EQ-01…EQ-06
+│   └── 08-integracion-despliegue/   Sprint 3 del curso: arquitectura desplegada (Vercel + Render + Neon) y guía de exposición
 ├── img/                             Diagramas (PNG) y sus fuentes editables en img/fuentes (Mermaid)
+├── render.yaml                      Blueprint de Render (API y simuladores)
 ├── .github/workflows/ci.yml         CI: pruebas de cada paquete y verificación de Docker Compose
 └── tecnologia/                      Ver tecnologia/README.md
     ├── boilerplate-clean-arquitecture/   Ejemplo ejecutable del módulo Citas con Clean Architecture
@@ -80,7 +82,7 @@ Alcance actual: **módulo de reserva de citas** y acceso al portal.
 | Documento | Contenido |
 | :--- | :--- |
 | [00-constitucion.md](docs/05-desarrollo-sdd/00-constitucion.md) | Proceso SDD, principios, stack y convenciones |
-| [Índice de specs](docs/05-desarrollo-sdd/README.md) | 001 APIs simuladas · 002 Identidad · 003 Portal · 004 Disponibilidad · 005 Reserva y ficha QR · 006 Caché, OpenAPI y validación |
+| [Índice de specs](docs/05-desarrollo-sdd/README.md) | 001 APIs simuladas · 002 Identidad · 003 Portal · 004 Disponibilidad · 005 Reserva y ficha QR · 006 Caché, OpenAPI y validación · 007 Admisión con QR · 008 Reprogramar cita · 009 Informes del personal |
 
 ### 6. Scrum
 
@@ -103,9 +105,22 @@ Alcance actual: **módulo de reserva de citas** y acceso al portal.
 | [04-guia-de-exposicion.md](docs/07-validacion-calidad/04-guia-de-exposicion.md) | Guía para exponer el Sprint 2: qué abrir y qué comando correr (Windows + Docker Desktop) |
 | API documentada | <http://localhost:3000/api/docs> (Swagger UI) |
 
+### 8. Integración y despliegue (Sprint 3 del curso)
+
+**Aplicación en línea:** <https://hampi-ayacucho-arquit-soft-02-russe.vercel.app> · API: <https://hampi-api.onrender.com/api/docs>
+
+| Documento | Contenido |
+| :--- | :--- |
+| [00-resumen-sprint-3.md](docs/08-integracion-despliegue/00-resumen-sprint-3.md) | URLs, cuentas de prueba y entregables de la guía con su evidencia |
+| [01-arquitectura-desplegada.md](docs/08-integracion-despliegue/01-arquitectura-desplegada.md) | Plataformas (Vercel, Render, Neon), diagrama de despliegue, configuración, flujo de integración y CI/CD |
+| [02-guia-de-exposicion.md](docs/08-integracion-despliegue/02-guia-de-exposicion.md) | Guion de 5 minutos y qué hacer si algo falla en vivo |
+| [03-guia-de-despliegue.md](docs/06-scrum/03-guia-de-despliegue.md) | Procedimiento paso a paso para desplegar desde cero |
+
 ## Stack tecnológico propuesto
 
 Angular (frontend) · Node.js + Express + TypeScript (backend, monolito modular) · PostgreSQL con réplica de lectura · Redis (caché) · Git/GitHub con Conventional Commits.
+
+Desplegado en **Vercel** (web), **Render** (API y simuladores en Docker) y **Neon** (PostgreSQL), según ADR-009.
 
 ## Ejemplo de código
 
