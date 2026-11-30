@@ -14,3 +14,7 @@ export const cuentaBloqueada = (hasta: Date) =>
     'RI-08: tu cuenta está bloqueada por varios intentos fallidos. Intenta nuevamente en 15 minutos.',
     { desbloqueoEn: hasta.toISOString() },
   );
+
+/** Spec 010 · RAD-04. */
+export const cuentaDesactivada = () =>
+  new ErrorAplicacion('PROHIBIDO', 'CUENTA_DESACTIVADA', 'Tu cuenta está desactivada. Comunícate con el administrador de Hampi.');

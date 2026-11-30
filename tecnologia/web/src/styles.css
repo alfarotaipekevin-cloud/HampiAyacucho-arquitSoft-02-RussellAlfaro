@@ -2789,3 +2789,588 @@ button:active:not(:disabled) {
     print-color-adjust: exact;
   }
 }
+
+/* ===== Spec 010 · Panel de administración ===== */
+.cabecera-pagina .fecha-hoy {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.85;
+  font-size: 0.92rem;
+  margin-bottom: 4px;
+}
+.administracion {
+  display: grid;
+  gap: 16px;
+}
+.administracion > .aviso {
+  margin: 0;
+}
+.pestanas-admin {
+  display: flex;
+  gap: 6px;
+  padding: 6px !important;
+  overflow-x: auto;
+}
+.pestana {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--texto-suave);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.pestana svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pestana:hover {
+  background: var(--primario-claro);
+  color: var(--primario-osc);
+}
+.pestana[aria-pressed='true'] {
+  background: var(--primario);
+  color: var(--blanco);
+}
+.cifras-admin {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.rejilla-admin {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.lista-roles {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+.lista-roles li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--borde);
+}
+.lista-roles b {
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+.alertas-cuentas {
+  margin: 0 0 14px;
+}
+.rol-chip {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef1f3;
+  color: #37474f;
+  white-space: nowrap;
+}
+.rol-chip[data-rol='PACIENTE'] { background: #e7f1fb; color: #1b4f80; }
+.rol-chip[data-rol='PERSONAL_SALUD'] { background: var(--exito-claro); color: var(--exito-osc); }
+.rol-chip[data-rol='ESPECIALISTA_GERESA'] { background: #fff3dc; color: var(--ambar); }
+.rol-chip[data-rol='ADMINISTRADOR'] { background: var(--primario-claro); color: var(--primario-osc); }
+.estado-chip {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.estado-chip.apagado { background: #eceff1; color: #546e7a; }
+.estado-chip.bloqueado { background: #fdecea; color: var(--rojo); }
+.titulo-con-accion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.titulo-con-accion h2 {
+  margin: 0;
+}
+.ocupacion {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+.ocupacion li {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr) 190px;
+  align-items: center;
+  gap: 14px;
+}
+.nombre-ocupacion {
+  font-weight: 600;
+}
+.pista-ocupacion {
+  height: 14px;
+  border-radius: 999px;
+  background: #eceff1;
+  overflow: hidden;
+}
+.relleno-ocupacion {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--morado-medio), var(--rosa));
+  transition: width 0.6s ease;
+}
+.cuenta-ocupacion {
+  font-size: 0.88rem;
+  color: var(--texto-suave);
+  text-align: right;
+}
+.barra-herramientas {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 20px !important;
+}
+.buscador-admin {
+  flex: 1 1 240px;
+}
+.barra-herramientas .boton-nuevo {
+  width: auto;
+  margin-left: auto;
+}
+.barra-herramientas.horarios {
+  align-items: center;
+}
+.chips-establecimiento {
+  margin: 0;
+  flex: 1 1 0;
+  min-width: 260px;
+  flex-wrap: wrap;
+}
+.lista-usuarios {
+  padding: 12px !important;
+}
+.lista-usuarios .conteo {
+  margin: 4px 8px 8px;
+}
+.filas-usuario {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.filas-usuario li + li {
+  border-top: 1px solid #eef0f2;
+}
+.fila-usuario {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fila-usuario:hover,
+.fila-usuario:focus-visible {
+  background: var(--primario-claro);
+}
+.avatar-usuario {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  background: #eef1f3;
+  color: #37474f;
+}
+.avatar-usuario[data-rol='PACIENTE'] { background: #e7f1fb; color: #1b4f80; }
+.avatar-usuario[data-rol='PERSONAL_SALUD'] { background: var(--exito-claro); color: var(--exito-osc); }
+.avatar-usuario[data-rol='ESPECIALISTA_GERESA'] { background: #fff3dc; color: var(--ambar); }
+.avatar-usuario[data-rol='ADMINISTRADOR'] { background: var(--primario); color: var(--blanco); }
+.avatar-usuario.grande {
+  width: 56px;
+  height: 56px;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+.datos-usuario {
+  display: grid;
+  min-width: 0;
+}
+.datos-usuario b,
+.datos-usuario .suave {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.etiquetas-usuario {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.fila-usuario .flecha {
+  font-size: 1.6rem;
+  color: var(--texto-suave);
+  line-height: 1;
+}
+.nota-horarios {
+  margin: 0;
+  padding: 0 4px;
+}
+.grupo-horarios h2.seccion {
+  margin: 8px 0 12px;
+}
+.rejilla-horarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.horario {
+  display: grid;
+  gap: 12px;
+  padding: 18px !important;
+  border-top: 4px solid var(--primario) !important;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.horario:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(95, 41, 91, 0.12) !important;
+}
+.horario.inactivo {
+  border-top-color: #b0bec5 !important;
+  background: #fafbfb;
+}
+.horario.inactivo h3,
+.horario.inactivo .medico {
+  color: var(--texto-suave);
+}
+.horario-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.horario h3 {
+  margin: 0 0 2px;
+  font-size: 1.1rem;
+  color: var(--primario-osc);
+}
+.horario p {
+  margin: 0;
+}
+.horario .medico {
+  font-weight: 600;
+}
+.dias-horario {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dia-chip {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: #eef0f2;
+  color: #90a4ae;
+  border: 0;
+  font-family: inherit;
+}
+.dia-chip.marcado {
+  background: var(--primario);
+  color: var(--blanco);
+}
+button.dia-chip {
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+button.dia-chip:not(.marcado):hover {
+  background: var(--primario-claro);
+  color: var(--primario-osc);
+}
+.horas-horario {
+  font-size: 0.93rem;
+}
+.uso-horario {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.uso-horario span {
+  flex: 1 1 0;
+  background: var(--fondo);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  color: var(--texto-suave);
+  white-space: nowrap;
+}
+.uso-horario b {
+  display: block;
+  font-size: 1.2rem;
+  color: var(--texto);
+}
+.acciones-horario {
+  display: flex;
+  gap: 8px;
+}
+.acciones-horario .boton {
+  flex: 1 1 0;
+  padding: 9px 12px;
+}
+
+/* Panel lateral (en celular, hoja que sube desde abajo) */
+.fondo-panel {
+  position: fixed;
+  inset: 0;
+  background: rgba(28, 18, 27, 0.45);
+  z-index: 40;
+  animation: aparecer 0.2s ease;
+}
+.panel-admin {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(480px, 100%);
+  background: var(--blanco);
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.18);
+  animation: entrar-derecha 0.25s ease;
+}
+.panel-cabecera {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--borde);
+  background: linear-gradient(180deg, var(--primario-claro), var(--blanco));
+}
+.panel-cabecera h2 {
+  margin: 0 0 2px;
+}
+.panel-cabecera p {
+  margin: 0;
+}
+.panel-cabecera > div {
+  flex: 1;
+  min-width: 0;
+}
+.cerrar-panel {
+  border: 0;
+  background: var(--blanco);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: var(--sombra);
+  flex-shrink: 0;
+}
+.panel-cuerpo {
+  padding: 20px;
+  overflow-y: auto;
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.bloque-panel {
+  padding: 14px 0;
+  border-bottom: 1px solid #eef0f2;
+}
+.bloque-panel:last-child {
+  border-bottom: 0;
+}
+.bloque-panel h3 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+.bloque-panel .ayuda {
+  margin: 6px 0 0;
+  font-size: 0.83rem;
+}
+.bloque-panel > .boton {
+  margin-top: 8px;
+  width: 100%;
+}
+.fila-campo {
+  display: flex;
+  gap: 8px;
+}
+.fila-campo select,
+.fila-campo input {
+  flex: 1;
+  min-width: 0;
+}
+.fila-campo .boton {
+  flex-shrink: 0;
+}
+.bloque-accion {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.campos-dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+.campos-tres {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0 12px;
+}
+input[type='time'] {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  font: inherit;
+  background: var(--blanco);
+}
+.dias-elegir {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+}
+.dias-elegir legend {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.vista-previa {
+  background: var(--primario-claro);
+  color: var(--primario-osc);
+  border-radius: var(--radio);
+  padding: 12px 14px;
+  margin: 0 0 14px;
+}
+@keyframes entrar-derecha {
+  from { transform: translateX(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes entrar-abajo {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes aparecer {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 1000px) {
+  .cifras-admin {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .rejilla-admin {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ocupacion li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .pista-ocupacion {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cuenta-ocupacion {
+    text-align: right;
+  }
+  .fila-usuario {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .etiquetas-usuario {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+  .fila-usuario .flecha {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .barra-herramientas .boton-nuevo {
+    width: 100%;
+    margin-left: 0;
+  }
+  .barra-herramientas > .campo-informe {
+    flex: 1 1 100%;
+  }
+  .campo-informe select {
+    min-width: 0;
+  }
+  .pestana {
+    padding: 10px 8px;
+    font-size: 0.9rem;
+    gap: 6px;
+  }
+  .panel-admin {
+    top: auto;
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 18px 18px 0 0;
+    animation: entrar-abajo 0.25s ease;
+  }
+}
+@media (max-width: 520px) {
+  .cifras-admin {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .campos-dos,
+  .campos-tres {
+    grid-template-columns: 1fr;
+  }
+  .pestana svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-admin,
+  .fondo-panel,
+  .horario {
+    animation: none;
+    transition: none;
+  }
+}

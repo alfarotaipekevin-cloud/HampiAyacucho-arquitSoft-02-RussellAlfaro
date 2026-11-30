@@ -1,7 +1,7 @@
 import express, { RequestHandler } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { crearModuloCitas, ExportadorFicha, Notificador, ValidadorIdentidad, GeneradorQR } from './modules/citas';
-import { crearModuloIdentidad } from './modules/identidad';
+import { crearModuloIdentidad, TARJETA_ADMINISTRACION } from './modules/identidad';
 import { crearModuloPortal } from './modules/portal';
 import { Cache } from './shared/dominio/cache';
 import { Reloj } from './shared/dominio/reloj';
@@ -22,6 +22,8 @@ export interface Infraestructura {
   cupos: DependenciasCitas['cupos'];
   citas: DependenciasCitas['citas'];
   personal: DependenciasCitas['personal'];
+  programaciones: DependenciasCitas['programaciones'];
+  resumenAdmin: DependenciasCitas['resumenAdmin'];
   validadorIdentidad: ValidadorIdentidad;
   notificador: Notificador;
   qr: GeneradorQR;
@@ -37,7 +39,7 @@ const cors = (origenes: string[]): RequestHandler => (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origen);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, OPTIONS');
   }
   if (req.method === 'OPTIONS') {
     res.status(204).end();
@@ -63,6 +65,8 @@ export function crearApp(infra: Infraestructura, opciones: { origenesCors?: stri
     cupos: infra.cupos,
     citas: infra.citas,
     personal: infra.personal,
+    programaciones: infra.programaciones,
+    resumenAdmin: infra.resumenAdmin,
     identidad: infra.validadorIdentidad,
     notificador: infra.notificador,
     qr: infra.qr,
@@ -79,7 +83,7 @@ export function crearApp(infra: Infraestructura, opciones: { origenesCors?: stri
     autorizarRol: identidad.autorizarRol,
   });
 
-  const portal = crearModuloPortal(citas.tarjetas, identidad.autenticarJwt);
+  const portal = crearModuloPortal([...citas.tarjetas, TARJETA_ADMINISTRACION], identidad.autenticarJwt);
 
   const app = express();
   app.disable('x-powered-by');

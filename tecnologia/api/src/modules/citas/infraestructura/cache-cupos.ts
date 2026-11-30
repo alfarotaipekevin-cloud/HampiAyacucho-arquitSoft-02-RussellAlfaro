@@ -2,7 +2,8 @@ import { Cache } from '../../../shared/dominio/cache';
 import { diaEnLima, inicioDelDiaEnLima, sumarDias } from '../../../shared/dominio/fecha-lima';
 import { Cita } from '../dominio/cita';
 import { Cupo, DatosCupo } from '../dominio/cupo';
-import { RepositorioCitas, RepositorioCupos } from '../dominio/repositorios';
+import { DIAS_DE_CUPOS, Programacion } from '../dominio/programacion';
+import { RepositorioCitas, RepositorioCupos, RepositorioProgramaciones } from '../dominio/repositorios';
 
 /**
  * ADR-004 · Estrategia de caché para la consulta de disponibilidad (EQ-01).
@@ -137,5 +138,32 @@ export class CitasConInvalidacionRepository implements RepositorioCitas {
     } catch {
       // Si Redis está caído, el TTL corto limita el tiempo que un dato puede quedar viejo.
     }
+  }
+}
+
+/** Spec 010 · RAD-09: al cambiar un horario se borran de la caché los 31 días de cupos de ese servicio. */
+export class ProgramacionesConInvalidacionRepository implements RepositorioProgramaciones {
+  constructor(private readonly interno: RepositorioProgramaciones, private readonly cache: Cache) {}
+
+  listar(establecimientoId?: string) {
+    return this.interno.listar(establecimientoId);
+  }
+  buscarPorId(id: string) {
+    return this.interno.buscarPorId(id);
+  }
+  uso(ids: string[], ahora: Date) {
+    return this.interno.uso(ids, ahora);
+  }
+
+  async guardar(programacion: Programacion, ahora: Date) {
+    const uso = await this.interno.guardar(programacion, ahora);
+    const claves = Array.from({ length: DIAS_DE_CUPOS }, (_, i) =>
+      claveCuposDelDia(programacion.especialidadId, programacion.establecimientoId, diaEnLima(sumarDias(ahora, i))));
+    try {
+      await this.cache.borrar(...claves);
+    } catch {
+      // Si Redis está caído, el TTL corto limita el tiempo que un dato puede quedar viejo.
+    }
+    return uso;
   }
 }

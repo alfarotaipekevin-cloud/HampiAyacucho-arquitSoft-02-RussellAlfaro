@@ -1,5 +1,5 @@
 import { Reloj } from '../../../shared/dominio/reloj';
-import { credencialesInvalidas, cuentaBloqueada } from '../dominio/errores-identidad';
+import { credencialesInvalidas, cuentaBloqueada, cuentaDesactivada } from '../dominio/errores-identidad';
 import { EmisorTokens } from '../dominio/emisor-tokens';
 import { Hasheador } from '../dominio/hasheador';
 import { RepositorioUsuarios } from '../dominio/repositorio-usuarios';
@@ -37,6 +37,9 @@ export class IniciarSesionUseCase {
       if (usuario.estaBloqueado(ahora)) throw cuentaBloqueada(usuario.bloqueadoHasta!);
       throw credencialesInvalidas();
     }
+
+    // Spec 010 · RAD-04: se revisa después de la contraseña, para no revelar el estado a quien no la sabe.
+    if (!usuario.activo) throw cuentaDesactivada();
 
     usuario.registrarIngresoExitoso();
     await this.usuarios.actualizar(usuario);

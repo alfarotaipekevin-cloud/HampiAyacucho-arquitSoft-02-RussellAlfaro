@@ -1,0 +1,455 @@
+<app-barra-portal />
+
+<section class="cabecera-pagina">
+  <div class="interior">
+    <p class="fecha-hoy">{{ hoy }}</p>
+    <h1>Administración</h1>
+    <p>Cuentas de usuario, personal de cada establecimiento y horarios de atención de los médicos.</p>
+  </div>
+</section>
+
+<main class="contenido pagina-flotante administracion">
+  <nav class="tarjeta pestanas-admin" aria-label="Secciones de administración">
+    <button type="button" class="pestana" [attr.aria-pressed]="vista() === 'resumen'" (click)="elegirVista('resumen')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+      Resumen
+    </button>
+    <button type="button" class="pestana" [attr.aria-pressed]="vista() === 'usuarios'" (click)="elegirVista('usuarios')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M17 4.5a3.5 3.5 0 0 1 0 7M21.5 20c0-2.6-1.4-4.3-3.5-5" /></svg>
+      Usuarios
+    </button>
+    <button type="button" class="pestana" [attr.aria-pressed]="vista() === 'horarios'" (click)="elegirVista('horarios')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      Médicos y horarios
+    </button>
+  </nav>
+
+  @if (exito()) {
+    <p class="aviso exito" role="status">✅ {{ exito() }}</p>
+  }
+  @if (error() && !seleccionado() && !creandoCuenta() && !editando()) {
+    <p class="aviso error" role="alert">{{ error() }}</p>
+  }
+
+  <!-- ===== Resumen (RAD-01) ===== -->
+  @if (vista() === 'resumen') {
+    <section class="cifras-admin" aria-label="Cifras generales">
+      <div class="tarjeta cifra-informe"><span class="numero">{{ totalCuentas() }}</span><span class="etiqueta">Cuentas en total</span></div>
+      <div class="tarjeta cifra-informe"><span class="numero">{{ cuentas()?.porRol?.PACIENTE ?? 0 }}</span><span class="etiqueta">Pacientes</span></div>
+      <div class="tarjeta cifra-informe"><span class="numero">{{ cuentas()?.porRol?.PERSONAL_SALUD ?? 0 }}</span><span class="etiqueta">Personal de salud</span></div>
+      <div class="tarjeta cifra-informe exito"><span class="numero">{{ citas()?.hoy?.citas ?? 0 }}</span><span class="etiqueta">Citas de hoy</span></div>
+      <div class="tarjeta cifra-informe"><span class="numero">{{ citas()?.proximos7Dias ?? 0 }}</span><span class="etiqueta">Reservadas, próximos 7 días</span></div>
+      <div class="tarjeta cifra-informe destacada"><span class="numero">{{ citas()?.horariosActivos ?? 0 }}</span><span class="etiqueta">Horarios activos · {{ citas()?.medicos ?? 0 }} médicos</span></div>
+    </section>
+
+    <div class="rejilla-admin">
+      <section class="tarjeta">
+        <h2>Citas de hoy en toda la red</h2>
+        @if (citas(); as c) {
+          @if (c.hoy.citas) {
+            <div class="barra-estados" aria-hidden="true">
+              <span class="segmento atendidas" [style.width.%]="parteHoy('atendidas')"></span>
+              <span class="segmento enEspera" [style.width.%]="parteHoy('enEspera')"></span>
+              <span class="segmento porLlegar" [style.width.%]="parteHoy('porLlegar')"></span>
+            </div>
+          }
+          <ul class="leyenda-estados">
+            <li><span class="punto atendidas" aria-hidden="true"></span>Atendidas <b>{{ c.hoy.atendidas }}</b></li>
+            <li><span class="punto enEspera" aria-hidden="true"></span>En espera <b>{{ c.hoy.enEspera }}</b></li>
+            <li><span class="punto porLlegar" aria-hidden="true"></span>Por llegar <b>{{ c.hoy.porLlegar }}</b></li>
+            <li><span aria-hidden="true">✖️</span>Canceladas <b>{{ c.hoy.canceladas }}</b></li>
+          </ul>
+        } @else {
+          <p class="suave">Cargando...</p>
+        }
+      </section>
+
+      <section class="tarjeta">
+        <h2>Cuentas por rol</h2>
+        <ul class="lista-roles">
+          @for (r of roles; track r) {
+            <li>
+              <span class="rol-chip" [attr.data-rol]="r">{{ nombresRol[r] }}</span>
+              <b>{{ cuentas()?.porRol?.[r] ?? 0 }}</b>
+            </li>
+          }
+        </ul>
+        @if (cuentas(); as k) {
+          <p class="suave alertas-cuentas">
+            🔒 {{ k.bloqueadas }} bloqueadas por intentos fallidos · ⏸️ {{ k.desactivadas }} desactivadas
+          </p>
+        }
+        <button type="button" class="boton secundario" (click)="elegirVista('usuarios')">Gestionar usuarios</button>
+      </section>
+    </div>
+
+    <section class="tarjeta">
+      <div class="titulo-con-accion">
+        <h2>Ocupación de cupos · próximos 7 días</h2>
+        <button type="button" class="boton secundario" (click)="elegirVista('horarios')">Ver horarios</button>
+      </div>
+      <ul class="ocupacion">
+        @for (o of citas()?.ocupacion ?? []; track o.establecimiento.id) {
+          <li>
+            <span class="nombre-ocupacion">{{ o.establecimiento.nombre }}</span>
+            <span class="pista-ocupacion" aria-hidden="true"><span class="relleno-ocupacion" [style.width.%]="o.porcentaje"></span></span>
+            <span class="cuenta-ocupacion"><b>{{ o.porcentaje }} %</b> · {{ o.ocupados }} de {{ o.cupos }} cupos</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- ===== Usuarios (RAD-02 a RAD-06) ===== -->
+  @if (vista() === 'usuarios') {
+    <section class="tarjeta barra-herramientas">
+      <div class="campo-informe buscador-admin">
+        <label for="buscar-usuario">Buscar</label>
+        <input id="buscar-usuario" type="text" placeholder="DNI o nombre" [(ngModel)]="buscar" (ngModelChange)="buscarConPausa()" autocomplete="off" />
+      </div>
+      <div class="campo-informe">
+        <label for="filtro-rol">Rol</label>
+        <select id="filtro-rol" [(ngModel)]="filtroRol" (ngModelChange)="cargarUsuarios()">
+          <option value="">Todos</option>
+          @for (r of roles; track r) {
+            <option [value]="r">{{ nombresRol[r] }}</option>
+          }
+        </select>
+      </div>
+      <button type="button" class="boton primario boton-nuevo" (click)="abrirNuevaCuenta()">＋ Nueva cuenta</button>
+    </section>
+
+    <section class="tarjeta lista-usuarios" [class.cargando-suave]="cargandoUsuarios()">
+      <p class="suave conteo">
+        {{ totalUsuarios() }} {{ totalUsuarios() === 1 ? 'cuenta' : 'cuentas' }}
+        @if (totalUsuarios() > usuarios().length) {
+          · se muestran las primeras {{ usuarios().length }}, afina la búsqueda
+        }
+      </p>
+      @if (!usuarios().length && !cargandoUsuarios()) {
+        <p class="vacio-grande"><span class="emoji" aria-hidden="true">🔎</span><br />No hay cuentas con esa búsqueda.</p>
+      }
+      <ul class="filas-usuario">
+        @for (u of usuarios(); track u.id) {
+          <li>
+            <button type="button" class="fila-usuario" (click)="abrirUsuario(u)" [attr.aria-label]="'Gestionar la cuenta de ' + u.nombreCompleto">
+              <span class="avatar-usuario" [attr.data-rol]="u.rol" aria-hidden="true">{{ iniciales(u.nombreCompleto) }}</span>
+              <span class="datos-usuario">
+                <b>{{ u.nombreCompleto }}</b>
+                <span class="suave">DNI {{ u.dni }}
+                  @if (u.rol === 'PERSONAL_SALUD') {
+                    · {{ nombreEstablecimiento(asignaciones().get(u.dni)) || 'Sin establecimiento' }}
+                  }
+                </span>
+              </span>
+              <span class="etiquetas-usuario">
+                <span class="rol-chip" [attr.data-rol]="u.rol">{{ nombresRol[u.rol] }}</span>
+                @if (!u.activo) {
+                  <span class="estado-chip apagado">Desactivada</span>
+                }
+                @if (u.bloqueada) {
+                  <span class="estado-chip bloqueado">Bloqueada</span>
+                }
+              </span>
+              <span class="flecha" aria-hidden="true">›</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <!-- ===== Médicos y horarios (RAD-07 a RAD-10) ===== -->
+  @if (vista() === 'horarios') {
+    <section class="tarjeta barra-herramientas horarios">
+      <div class="filtros chips-establecimiento" role="group" aria-label="Establecimiento">
+        <button type="button" class="filtro" [attr.aria-pressed]="filtroEstablecimiento() === ''" (click)="filtroEstablecimiento.set('')">Todos</button>
+        @for (e of catalogo().establecimientos; track e.id) {
+          <button type="button" class="filtro" [attr.aria-pressed]="filtroEstablecimiento() === e.id" (click)="filtroEstablecimiento.set(e.id)">{{ e.nombreCorto }}</button>
+        }
+      </div>
+      <button type="button" class="boton primario boton-nuevo" (click)="abrirHorario('nuevo')">＋ Nuevo horario</button>
+    </section>
+
+    <p class="suave nota-horarios">
+      ℹ️ Cada horario genera los cupos de los próximos 30 días. Si lo cambias o lo desactivas, los cupos libres que sobran se cierran y las citas ya reservadas se mantienen.
+    </p>
+
+    @for (g of gruposHorarios(); track g.id) {
+      <section class="grupo-horarios">
+        <h2 class="seccion">{{ g.nombre }}</h2>
+        <div class="rejilla-horarios">
+          @for (p of g.horarios; track p.id) {
+            <article class="tarjeta horario" [class.inactivo]="!p.activa">
+              <div class="horario-cabecera">
+                <div>
+                  <h3>{{ p.especialidad.nombre }}</h3>
+                  <p class="medico">🩺 {{ p.medico }}</p>
+                  <p class="suave">{{ p.consultorio }}</p>
+                </div>
+                <span class="insignia" [class.gris]="!p.activa">{{ p.activa ? 'Activo' : 'Inactivo' }}</span>
+              </div>
+              <div class="dias-horario">
+                <span class="solo-lectores">Atiende: {{ p.diasTexto }}</span>
+                @for (d of diasSemana; track d.n) {
+                  <span class="dia-chip" [class.marcado]="p.dias.includes(d.n)" [title]="d.nombre" aria-hidden="true">{{ d.corto }}</span>
+                }
+              </div>
+              <p class="horas-horario">
+                <b>{{ p.horaInicio }} – {{ p.horaFin }}</b> · citas de {{ p.duracionMin }} min · {{ p.cuposPorDia }} por día
+              </p>
+              <div class="uso-horario">
+                <span><b>{{ p.cuposLibres }}</b> cupos libres</span>
+                <span><b>{{ p.citasReservadas }}</b> citas reservadas</span>
+              </div>
+              <div class="acciones-horario">
+                <button type="button" class="boton secundario" (click)="abrirHorario(p)">Editar</button>
+                <button type="button" class="boton" [class.peligro]="p.activa" [class.secundario]="!p.activa" [disabled]="guardando()" (click)="alternarHorario(p)">
+                  {{ p.activa ? 'Desactivar' : 'Activar' }}
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    } @empty {
+      <p class="tarjeta vacio-grande"><span class="emoji" aria-hidden="true">🗓️</span><br />No hay horarios en este establecimiento.</p>
+    }
+  }
+</main>
+
+<!-- ===== Panel: gestionar una cuenta ===== -->
+@if (seleccionado(); as u) {
+  <div class="fondo-panel" (click)="cerrarPaneles()" aria-hidden="true"></div>
+  <aside class="panel-admin" role="dialog" aria-modal="true" aria-labelledby="titulo-usuario">
+    <header class="panel-cabecera">
+      <span class="avatar-usuario grande" [attr.data-rol]="u.rol" aria-hidden="true">{{ iniciales(u.nombreCompleto) }}</span>
+      <div>
+        <h2 id="titulo-usuario">{{ u.nombreCompleto }}</h2>
+        <p class="suave">DNI {{ u.dni }} · 📱 {{ u.celular }}@if (u.correo) { · {{ u.correo }} }</p>
+      </div>
+      <button type="button" class="cerrar-panel" (click)="cerrarPaneles()" aria-label="Cerrar panel">✕</button>
+    </header>
+    <div class="panel-cuerpo">
+      @if (error()) {
+        <p class="aviso error" role="alert">{{ error() }}</p>
+      }
+      @if (u.bloqueada) {
+        <div class="aviso info bloque-accion">
+          <span>🔒 Bloqueada por 5 intentos fallidos.</span>
+          <button type="button" class="boton secundario" [disabled]="guardando()" (click)="desbloquear()">Desbloquear</button>
+        </div>
+      }
+
+      <section class="bloque-panel">
+        <h3>Rol</h3>
+        <div class="fila-campo">
+          <select id="rol-usuario" aria-label="Rol" [(ngModel)]="rolElegido" [disabled]="u.id === yo()?.id">
+            @for (r of roles; track r) {
+              <option [value]="r">{{ nombresRol[r] }}</option>
+            }
+          </select>
+          <button type="button" class="boton secundario" [disabled]="guardando() || rolElegido === u.rol" (click)="guardarRol()">Guardar</button>
+        </div>
+        @if (u.id === yo()?.id) {
+          <p class="ayuda suave">Es tu propia cuenta: no puedes quitarte el rol de administrador.</p>
+        }
+      </section>
+
+      @if (u.rol === 'PERSONAL_SALUD') {
+        <section class="bloque-panel">
+          <h3>Establecimiento donde trabaja</h3>
+          <div class="fila-campo">
+            <select aria-label="Establecimiento" [(ngModel)]="establecimientoElegido">
+              <option value="">Sin establecimiento</option>
+              @for (e of catalogo().establecimientos; track e.id) {
+                <option [value]="e.id">{{ e.nombreCorto }}</option>
+              }
+            </select>
+            <button type="button" class="boton secundario" [disabled]="guardando() || establecimientoElegido === (asignaciones().get(u.dni) ?? '')" (click)="guardarEstablecimiento()">Guardar</button>
+          </div>
+          <p class="ayuda suave">La admisión con QR y los informes muestran solo los servicios de este establecimiento.</p>
+        </section>
+      }
+
+      <section class="bloque-panel">
+        <h3>Restablecer contraseña</h3>
+        <form class="fila-campo" (ngSubmit)="restablecer()">
+          <input type="text" name="nueva" aria-label="Contraseña nueva" placeholder="Mínimo 8, con letras y números" [(ngModel)]="nuevaContrasena" autocomplete="off" />
+          <button type="submit" class="boton secundario" [disabled]="guardando() || nuevaContrasena.length < 8">Cambiar</button>
+        </form>
+      </section>
+
+      <section class="bloque-panel">
+        <h3>Acceso</h3>
+        <p class="suave">{{ u.activo ? 'La cuenta puede iniciar sesión.' : 'La cuenta está desactivada: no puede iniciar sesión, pero sus datos y citas se conservan.' }}</p>
+        <button type="button" class="boton" [class.peligro]="u.activo" [class.primario]="!u.activo" [disabled]="guardando() || u.id === yo()?.id" (click)="cambiarActivo()">
+          {{ u.activo ? 'Desactivar cuenta' : 'Activar cuenta' }}
+        </button>
+      </section>
+    </div>
+  </aside>
+}
+
+<!-- ===== Panel: nueva cuenta (RAD-03) ===== -->
+@if (creandoCuenta()) {
+  <div class="fondo-panel" (click)="cerrarPaneles()" aria-hidden="true"></div>
+  <aside class="panel-admin" role="dialog" aria-modal="true" aria-labelledby="titulo-nueva">
+    <header class="panel-cabecera">
+      <div>
+        <h2 id="titulo-nueva">Nueva cuenta</h2>
+        <p class="suave">Para el personal y otros administradores. Los pacientes crean su cuenta con RENIEC.</p>
+      </div>
+      <button type="button" class="cerrar-panel" (click)="cerrarPaneles()" aria-label="Cerrar panel">✕</button>
+    </header>
+    <form class="panel-cuerpo" (ngSubmit)="crearCuenta()">
+      @if (error()) {
+        <p class="aviso error" role="alert">{{ error() }}</p>
+      }
+      <div class="campos-dos">
+        <div class="campo">
+          <label for="nc-dni">DNI</label>
+          <input id="nc-dni" name="dni" type="text" inputmode="numeric" maxlength="8" required [(ngModel)]="cuenta.dni" />
+        </div>
+        <div class="campo">
+          <label for="nc-rol">Rol</label>
+          <select id="nc-rol" name="rol" [(ngModel)]="cuenta.rol">
+            @for (r of roles; track r) {
+              @if (r !== 'PACIENTE') {
+                <option [value]="r">{{ nombresRol[r] }}</option>
+              }
+            }
+          </select>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="nc-nombres">Nombres</label>
+        <input id="nc-nombres" name="nombres" type="text" required [(ngModel)]="cuenta.nombres" />
+      </div>
+      <div class="campos-dos">
+        <div class="campo">
+          <label for="nc-ap">Apellido paterno</label>
+          <input id="nc-ap" name="apellidoPaterno" type="text" required [(ngModel)]="cuenta.apellidoPaterno" />
+        </div>
+        <div class="campo">
+          <label for="nc-am">Apellido materno <span class="suave">(opcional)</span></label>
+          <input id="nc-am" name="apellidoMaterno" type="text" [(ngModel)]="cuenta.apellidoMaterno" />
+        </div>
+      </div>
+      <div class="campos-dos">
+        <div class="campo">
+          <label for="nc-cel">Celular</label>
+          <input id="nc-cel" name="celular" type="tel" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" required [(ngModel)]="cuenta.celular" />
+        </div>
+        <div class="campo">
+          <label for="nc-correo">Correo <span class="suave">(opcional)</span></label>
+          <input id="nc-correo" name="correo" type="email" [(ngModel)]="cuenta.correo" />
+        </div>
+      </div>
+      @if (cuenta.rol === 'PERSONAL_SALUD') {
+        <div class="campo">
+          <label for="nc-est">Establecimiento donde trabaja</label>
+          <select id="nc-est" name="establecimiento" [(ngModel)]="establecimientoCuenta">
+            @for (e of catalogo().establecimientos; track e.id) {
+              <option [value]="e.id">{{ e.nombreCorto }}</option>
+            }
+          </select>
+        </div>
+      }
+      <div class="campo">
+        <label for="nc-clave">Contraseña inicial</label>
+        <input id="nc-clave" name="contrasena" type="text" required autocomplete="off" [(ngModel)]="cuenta.contrasena" />
+        <p class="ayuda">Mínimo 8 caracteres, con letras y números. Entrégala en persona.</p>
+      </div>
+      <button type="submit" class="boton primario" [disabled]="guardando()">{{ guardando() ? 'Creando...' : 'Crear cuenta' }}</button>
+    </form>
+  </aside>
+}
+
+<!-- ===== Panel: crear o editar un horario (RAD-07, RAD-08) ===== -->
+@if (editando(); as ed) {
+  <div class="fondo-panel" (click)="cerrarPaneles()" aria-hidden="true"></div>
+  <aside class="panel-admin" role="dialog" aria-modal="true" aria-labelledby="titulo-horario">
+    <header class="panel-cabecera">
+      <div>
+        <h2 id="titulo-horario">{{ ed === 'nuevo' ? 'Nuevo horario' : 'Editar horario' }}</h2>
+        <p class="suave">
+          @if (ed === 'nuevo') {
+            Elige dónde atiende el médico y en qué horario.
+          } @else {
+            {{ ed.especialidad.nombre }} · {{ ed.establecimiento.nombre }}
+          }
+        </p>
+      </div>
+      <button type="button" class="cerrar-panel" (click)="cerrarPaneles()" aria-label="Cerrar panel">✕</button>
+    </header>
+    <form class="panel-cuerpo" (ngSubmit)="guardarHorario()">
+      @if (error()) {
+        <p class="aviso error" role="alert">{{ error() }}</p>
+      }
+      @if (ed === 'nuevo') {
+        <div class="campos-dos">
+          <div class="campo">
+            <label for="h-est">Establecimiento</label>
+            <select id="h-est" name="establecimientoId" [(ngModel)]="horario.establecimientoId">
+              @for (e of catalogo().establecimientos; track e.id) {
+                <option [value]="e.id">{{ e.nombreCorto }}</option>
+              }
+            </select>
+          </div>
+          <div class="campo">
+            <label for="h-esp">Especialidad</label>
+            <select id="h-esp" name="especialidadId" [(ngModel)]="horario.especialidadId">
+              @for (e of catalogo().especialidades; track e.id) {
+                <option [value]="e.id">{{ e.nombre }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      }
+      <div class="campos-dos">
+        <div class="campo">
+          <label for="h-med">Médico</label>
+          <input id="h-med" name="medico" type="text" placeholder="Dra. Ana Torres" required [(ngModel)]="horario.medico" />
+        </div>
+        <div class="campo">
+          <label for="h-con">Consultorio</label>
+          <input id="h-con" name="consultorio" type="text" placeholder="Consultorio 3" required [(ngModel)]="horario.consultorio" />
+        </div>
+      </div>
+      <fieldset class="campo dias-elegir">
+        <legend>Días de atención</legend>
+        <div class="dias-horario">
+          @for (d of diasSemana; track d.n) {
+            <button type="button" class="dia-chip" [class.marcado]="horario.dias.includes(d.n)" [attr.aria-pressed]="horario.dias.includes(d.n)" [attr.aria-label]="d.nombre" (click)="alternarDia(d.n)">{{ d.corto }}</button>
+          }
+        </div>
+      </fieldset>
+      <div class="campos-tres">
+        <div class="campo">
+          <label for="h-ini">Desde</label>
+          <input id="h-ini" name="horaInicio" type="time" step="300" required [(ngModel)]="horario.horaInicio" />
+        </div>
+        <div class="campo">
+          <label for="h-fin">Hasta</label>
+          <input id="h-fin" name="horaFin" type="time" step="300" required [(ngModel)]="horario.horaFin" />
+        </div>
+        <div class="campo">
+          <label for="h-dur">Cada cita</label>
+          <select id="h-dur" name="duracionMin" [(ngModel)]="horario.duracionMin">
+            @for (m of duraciones; track m) {
+              <option [ngValue]="m">{{ m }} min</option>
+            }
+          </select>
+        </div>
+      </div>
+      <p class="vista-previa">
+        🗓️ <b>{{ cuposPorDiaPrevios() }}</b> cupos por día · {{ horario.dias.length }} {{ horario.dias.length === 1 ? 'día' : 'días' }} por semana
+      </p>
+      @if (ed !== 'nuevo' && ed.citasReservadas) {
+        <p class="aviso info">Este horario tiene {{ ed.citasReservadas }} citas reservadas. Se mantienen aunque cambies las horas.</p>
+      }
+      <button type="submit" class="boton primario" [disabled]="guardando() || !horario.dias.length">{{ guardando() ? 'Guardando...' : 'Guardar horario' }}</button>
+    </form>
+  </aside>
+}

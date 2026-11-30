@@ -20,3 +20,10 @@ export const personalGuard: CanActivateFn = () => {
   if (!sesion.haySesion()) return inject(Router).createUrlTree(['/ingresar']);
   return sesion.usuario()?.rol === 'PERSONAL_SALUD' ? true : inject(Router).createUrlTree(['/portal']);
 };
+
+/** Spec 010: el panel de administración es solo para el rol ADMINISTRADOR. */
+export const administradorGuard: CanActivateFn = () => {
+  const sesion = inject(SesionService);
+  if (!sesion.haySesion()) return inject(Router).createUrlTree(['/ingresar']);
+  return sesion.usuario()?.rol === 'ADMINISTRADOR' ? true : inject(Router).createUrlTree(['/portal']);
+};

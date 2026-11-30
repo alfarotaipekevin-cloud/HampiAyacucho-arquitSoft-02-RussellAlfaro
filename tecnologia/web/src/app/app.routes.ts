@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { invitadoGuard, personalGuard, sesionGuard } from './nucleo/sesion.guard';
+import { administradorGuard, invitadoGuard, personalGuard, sesionGuard } from './nucleo/sesion.guard';
 
 /** La web entra siempre por el ingreso; lo demás necesita sesión. */
 export const routes: Routes = [
@@ -63,6 +63,12 @@ export const routes: Routes = [
     canActivate: [personalGuard],
     title: 'Sala de espera · Hampi Ayacucho',
     loadComponent: () => import('./paginas/sala-espera/sala-espera').then((m) => m.SalaEspera),
+  },
+  {
+    path: 'administracion',
+    canActivate: [administradorGuard],
+    title: 'Administración · Hampi Ayacucho',
+    loadComponent: () => import('./paginas/administracion/administracion').then((m) => m.Administracion),
   },
   { path: '**', redirectTo: 'ingresar' },
 ];

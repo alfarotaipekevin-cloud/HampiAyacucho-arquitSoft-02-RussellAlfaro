@@ -1,9 +1,12 @@
 import { ReglaNegocioError } from '../../../shared/dominio/errores';
 
-export type EstadoCupo = 'DISPONIBLE' | 'OCUPADO';
+/** ANULADO (spec 010 · RAD-09): el horario cambió y el cupo ya no se ofrece. */
+export type EstadoCupo = 'DISPONIBLE' | 'OCUPADO' | 'ANULADO';
 
 export interface DatosCupo {
   id: string;
+  /** Spec 010: programación (horario del médico) de la que salió el cupo. */
+  programacionId?: string;
   establecimientoId: string;
   especialidadId: string;
   consultorio: string;

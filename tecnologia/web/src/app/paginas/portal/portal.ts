@@ -33,6 +33,7 @@ export class Portal {
 
   protected readonly esPaciente = computed(() => this.usuario()?.rol === 'PACIENTE');
   protected readonly esPersonal = computed(() => this.usuario()?.rol === 'PERSONAL_SALUD');
+  protected readonly esAdministrador = computed(() => this.usuario()?.rol === 'ADMINISTRADOR');
 
   /** Personal de salud: resumen de hoy de cada servicio de su establecimiento (spec 007). */
   protected readonly establecimiento = signal('');

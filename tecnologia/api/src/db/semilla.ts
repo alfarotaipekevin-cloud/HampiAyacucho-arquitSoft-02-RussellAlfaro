@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { diaEnLima, sumarDias } from '../shared/dominio/fecha-lima';
-import type { DatosCupo, Especialidad, Establecimiento } from '../modules/citas';
+import { COLUMNAS_PROGRAMACION, Programacion } from '../modules/citas';
+import type { DatosCupo, DatosProgramacion, Especialidad, Establecimiento } from '../modules/citas';
 import type { Rol } from '../shared/dominio/usuario-autenticado';
 
 // Datos de prueba de la spec 004, §6. Todo es ficticio (constitución, P6).
@@ -51,36 +51,33 @@ export const PERSONAL_DEMO = [
   { dni: '70000096', establecimientoId: 'hah' },
 ];
 
-const HORARIOS = Array.from({ length: 15 }, (_, i) => 8 * 60 + i * 20); // 08:00 a 12:40, cada 20 minutos
-const DIAS_GENERADOS = 31;
+/**
+ * Spec 010: horario inicial de cada oferta (lunes a sábado, 08:00 a 13:00, citas de 20 minutos).
+ * Su id es "<establecimiento>-<especialidad>", el mismo prefijo que ya tenían los cupos sembrados.
+ * Después el administrador puede cambiarlo desde la web; la semilla nunca lo sobrescribe.
+ */
+export const PROGRAMACIONES_SEMILLA: DatosProgramacion[] = OFERTAS.map((o) => ({
+  id: `${o.establecimientoId}-${o.especialidadId}`,
+  establecimientoId: o.establecimientoId,
+  especialidadId: o.especialidadId,
+  medico: o.medico,
+  consultorio: o.consultorio,
+  dias: [1, 2, 3, 4, 5, 6],
+  horaInicio: '08:00',
+  horaFin: '13:00',
+  duracionMin: 20,
+  activa: true,
+}));
+const IDS_SEMILLA = new Set(PROGRAMACIONES_SEMILLA.map((p) => p.id));
 
 /**
- * Cupos de lunes a sábado desde el día de "desde" hasta 30 días después (RN-06).
- * Los ids son deterministas (oferta + día + hora), así que volver a sembrar no duplica nada.
- * Uno de cada cuatro cupos ya está OCUPADO, para que las pruebas y la demo se vean reales.
+ * Cupos de las programaciones activas desde el día de "desde" hasta 30 días después (RN-06).
+ * Los ids son deterministas (programación + día + hora), así que volver a sembrar no duplica nada.
+ * En los horarios de la semilla, uno de cada cuatro cupos ya está OCUPADO, para que la demo se vea real.
  */
-export function generarCupos(desde: Date): DatosCupo[] {
-  const cupos: DatosCupo[] = [];
-  for (let d = 0; d < DIAS_GENERADOS; d++) {
-    const dia = diaEnLima(sumarDias(desde, d));
-    if (new Date(`${dia}T12:00:00-05:00`).getUTCDay() === 0) continue; // domingo
-    for (const oferta of OFERTAS) {
-      HORARIOS.forEach((minutos, i) => {
-        const hora = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
-        cupos.push({
-          id: `${oferta.establecimientoId}-${oferta.especialidadId}-${dia.replaceAll('-', '')}-${hora.replace(':', '')}`,
-          establecimientoId: oferta.establecimientoId,
-          especialidadId: oferta.especialidadId,
-          consultorio: oferta.consultorio,
-          medico: oferta.medico,
-          fechaHora: new Date(`${dia}T${hora}:00-05:00`),
-          duracionMin: 20,
-          estado: i % 4 === 1 ? 'OCUPADO' : 'DISPONIBLE',
-        });
-      });
-    }
-  }
-  return cupos;
+export function generarCupos(desde: Date, programaciones: DatosProgramacion[] = PROGRAMACIONES_SEMILLA): DatosCupo[] {
+  return programaciones.flatMap((p) => Programacion.restaurar(p).cuposDesde(desde, (i) =>
+    IDS_SEMILLA.has(p.id) && i % 4 === 1 ? 'OCUPADO' : 'DISPONIBLE'));
 }
 
 /** Siembra PostgreSQL de forma idempotente (ON CONFLICT DO NOTHING). */
@@ -101,17 +98,26 @@ export async function sembrarPostgres(bd: Pool, ahora: Date, hashContrasenaDemo:
     for (const o of OFERTAS) {
       await cliente.query('INSERT INTO ofertas VALUES ($1, $2) ON CONFLICT DO NOTHING', [o.establecimientoId, o.especialidadId]);
     }
+    for (const p of PROGRAMACIONES_SEMILLA) {
+      await cliente.query(
+        `INSERT INTO programaciones (id, establecimiento_id, especialidad_id, medico, consultorio, dias, hora_inicio, hora_fin, duracion_min, activa)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT DO NOTHING`,
+        [p.id, p.establecimientoId, p.especialidadId, p.medico, p.consultorio, p.dias, p.horaInicio, p.horaFin, p.duracionMin, p.activa],
+      );
+    }
 
-    const cupos = generarCupos(ahora);
+    // Los horarios vigentes son los de la base (el administrador pudo cambiarlos), no los de la semilla.
+    const { rows: programaciones } = await cliente.query<DatosProgramacion>(`SELECT ${COLUMNAS_PROGRAMACION} FROM programaciones WHERE activa`);
+    const cupos = generarCupos(ahora, programaciones);
     for (let i = 0; i < cupos.length; i += 500) {
       const lote = cupos.slice(i, i + 500);
       await cliente.query(
-        `INSERT INTO cupos (id, establecimiento_id, especialidad_id, consultorio, medico, fecha_hora, duracion_min, estado)
-         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::timestamptz[], $7::int[], $8::text[])
+        `INSERT INTO cupos (id, establecimiento_id, especialidad_id, consultorio, medico, fecha_hora, duracion_min, estado, programacion_id)
+         SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::timestamptz[], $7::int[], $8::text[], $9::text[])
          ON CONFLICT DO NOTHING`,
         [lote.map((c) => c.id), lote.map((c) => c.establecimientoId), lote.map((c) => c.especialidadId),
           lote.map((c) => c.consultorio), lote.map((c) => c.medico), lote.map((c) => c.fechaHora),
-          lote.map((c) => c.duracionMin), lote.map((c) => c.estado)],
+          lote.map((c) => c.duracionMin), lote.map((c) => c.estado), lote.map((c) => c.programacionId ?? null)],
       );
     }
 

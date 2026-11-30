@@ -4,6 +4,7 @@ import { Server } from 'node:http';
 import { Pool } from 'pg';
 import { crearApp, Infraestructura } from '../../app';
 import { migrar } from '../../db/migrador';
+import { sembrarPostgres } from '../../db/semilla';
 import { sembrarCitasDelDia } from '../../db/citas-demo';
 import { crearInfraestructuraPostgres } from '../../infraestructura';
 import { Cita } from '../../modules/citas/dominio/cita';
@@ -238,5 +239,33 @@ describe('Integración con PostgreSQL y simuladores', () => {
     const { rows: [fila] } = await bd.query(`SELECT cupo_id, reprogramaciones, to_char(dia_lima, 'YYYY-MM-DD') AS dia FROM citas WHERE id = $1`, [ganadora.cita.citaId]);
     expect(fila).toEqual({ cupo_id: destino, reprogramaciones: 1, dia: ganadora.r.cuerpo.fechaHora.slice(0, 10) });
     if (rm.estado === 200) expect((await cupos.buscarPorId(original))!.estaDisponible()).toBe(true);
+  });
+
+  test('spec 010: el administrador crea un horario, lo desactiva y el cupo que se libera queda ANULADO', async () => {
+    const admin = await entrar(url, { dni: '70000097', contrasena: 'Hampi2026' });
+    const maria = await entrar(url, DATOS_MARIA);
+    await bd.query(`UPDATE citas SET estado = 'CANCELADA' WHERE dni_paciente = '70000001'`); // RN-10: deja espacio para reservar
+    const creada = await llamar(url, 'POST', '/api/v1/citas/admin/programaciones', {
+      establecimientoId: 'csca', especialidadId: 'ped', medico: 'Dra. Integración', consultorio: 'Consultorio 9',
+      dias: [1, 2, 3, 4, 5, 6, 7], horaInicio: '15:00', horaFin: '16:00', duracionMin: 30,
+    }, admin);
+    expect(creada.estado).toBe(201);
+    expect(creada.cuerpo.cuposLibres).toBeGreaterThanOrEqual(60);
+    const { rows: [oferta] } = await bd.query(`SELECT count(*)::int AS n FROM ofertas WHERE establecimiento_id = 'csca' AND especialidad_id = 'ped'`);
+    expect(oferta.n).toBe(1);
+
+    const cupoId = await cupoLibre(maria, 'ped', 'csca');
+    expect(cupoId.startsWith(creada.cuerpo.id)).toBe(true);
+    const cita = (await llamar(url, 'POST', '/api/v1/citas', { cupoId }, maria)).cuerpo;
+    const apagada = await llamar(url, 'PATCH', `/api/v1/citas/admin/programaciones/${creada.cuerpo.id}`, { activa: false }, admin);
+    expect(apagada.cuerpo).toMatchObject({ activa: false, cuposLibres: 0, citasReservadas: 1 });
+    // RAD-09: si la paciente cancela, el cupo no vuelve a ofrecerse porque el horario ya no existe
+    expect((await llamar(url, 'PATCH', `/api/v1/citas/${cita.citaId}/cancelar`, {}, maria)).estado).toBe(200);
+    const { rows: [cupo] } = await bd.query('SELECT estado FROM cupos WHERE id = $1', [cupoId]);
+    expect(cupo.estado).toBe('ANULADO');
+    // La semilla periódica no revive los cupos anulados
+    await sembrarPostgres(bd, new Date(), async () => 'x');
+    const { rows: [libres] } = await bd.query(`SELECT count(*)::int AS n FROM cupos WHERE programacion_id = $1 AND estado = 'DISPONIBLE'`, [creada.cuerpo.id]);
+    expect(libres.n).toBe(0);
   });
 });

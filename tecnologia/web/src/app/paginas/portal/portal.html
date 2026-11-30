@@ -8,8 +8,16 @@
         <p class="saludo">{{ t.saludo }} {{ u.nombre }} 👋</p>
       }
       <h1>{{ t.titulo }}</h1>
-      <p class="bajada">{{ esPaciente() ? t.bajadaPaciente : esPersonal() && establecimiento() ? establecimiento() : t.bajadaPersonal }}</p>
+      <p class="bajada">{{ esPaciente() ? t.bajadaPaciente : esAdministrador() ? t.bajadaAdministrador : esPersonal() && establecimiento() ? establecimiento() : t.bajadaPersonal }}</p>
     </div>
+    @if (esAdministrador()) {
+      <div class="acciones-rapidas">
+        <a routerLink="/administracion" class="boton claro">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
+          {{ t.abrirAdministracion }}
+        </a>
+      </div>
+    }
     @if (esPersonal()) {
       <div class="acciones-rapidas">
         <a routerLink="/admision" class="boton claro">
@@ -145,6 +153,9 @@
               }
               @case ('referencias') {
                 <svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg>
+              }
+              @case ('administracion') {
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M17 4.5a3.5 3.5 0 0 1 0 7M21.5 20c0-2.6-1.4-4.3-3.5-5" /></svg>
               }
               @case ('indicadores') {
                 <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
