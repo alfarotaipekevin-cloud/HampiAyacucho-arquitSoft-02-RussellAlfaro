@@ -147,3 +147,82 @@ export interface InformeCitas {
   porDia: (ConteoCitas & { fecha: string })[];
   porHora: { hora: string; citas: number }[];
 }
+
+// ===== Spec 010 · Administración =====
+export interface ResumenCuentas {
+  porRol: Record<Rol, number>;
+  bloqueadas: number;
+  desactivadas: number;
+}
+
+export interface ResumenCitasAdmin {
+  hoy: { citas: number; porLlegar: number; enEspera: number; atendidas: number; canceladas: number };
+  proximos7Dias: number;
+  horariosActivos: number;
+  medicos: number;
+  ocupacion: { establecimiento: { id: string; nombre: string }; cupos: number; ocupados: number; porcentaje: number }[];
+}
+
+export interface UsuarioAdmin {
+  id: string;
+  dni: string;
+  nombreCompleto: string;
+  rol: Rol;
+  celular: string;
+  correo: string | null;
+  activo: boolean;
+  bloqueada: boolean;
+}
+
+export interface NuevaCuenta {
+  dni: string;
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
+  celular: string;
+  correo: string;
+  rol: Rol;
+  contrasena: string;
+}
+
+export interface EstablecimientoAdmin {
+  id: string;
+  nombre: string;
+  nombreCorto: string;
+  nivel: string;
+  provincia: string;
+}
+
+export interface CatalogoAdmin {
+  especialidades: Especialidad[];
+  establecimientos: EstablecimientoAdmin[];
+}
+
+export interface Programacion {
+  id: string;
+  establecimiento: { id: string; nombre: string };
+  especialidad: { id: string; nombre: string };
+  medico: string;
+  consultorio: string;
+  dias: number[];
+  diasTexto: string;
+  horaInicio: string;
+  horaFin: string;
+  duracionMin: number;
+  cuposPorDia: number;
+  activa: boolean;
+  cuposLibres: number;
+  citasReservadas: number;
+}
+
+export interface DatosProgramacion {
+  establecimientoId?: string;
+  especialidadId?: string;
+  medico?: string;
+  consultorio?: string;
+  dias?: number[];
+  horaInicio?: string;
+  horaFin?: string;
+  duracionMin?: number;
+  activa?: boolean;
+}

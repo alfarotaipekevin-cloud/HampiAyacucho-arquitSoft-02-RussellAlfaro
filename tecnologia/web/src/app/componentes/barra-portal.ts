@@ -22,6 +22,9 @@ import { TEXTOS } from '../nucleo/textos';
           @if (usuario()?.rol === 'PACIENTE') {
             <a routerLink="/citas" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">{{ textos.barra.misCitas }}</a>
           }
+          @if (usuario()?.rol === 'ADMINISTRADOR') {
+            <a routerLink="/administracion" routerLinkActive="activo">{{ textos.barra.administracion }}</a>
+          }
           @if (usuario()?.rol === 'PERSONAL_SALUD') {
             <a routerLink="/admision" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">{{ textos.barra.admision }}</a>
             <a routerLink="/admision/informes" routerLinkActive="activo">{{ textos.barra.informes }}</a>

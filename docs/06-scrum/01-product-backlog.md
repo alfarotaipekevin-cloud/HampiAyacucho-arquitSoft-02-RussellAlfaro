@@ -52,6 +52,7 @@ Las historias HU01–HU08 vienen de `docs/01-analisis-de-sistema/02-historias-de
 | 18 | HU15 | Reprogramar cita conservando el QR | [008](../05-desarrollo-sdd/specs/008-reprogramar-cita/spec.md) | RF02 | S | 5 | 4 |
 | 19 | HU14-c | Admisión: consultar los próximos 7 días (RA-06) | [007](../05-desarrollo-sdd/specs/007-admision-qr/spec.md) | — | C | 2 | 4 |
 | 20 | HU16 | Informes de citas de mi servicio (personal de salud) | [009](../05-desarrollo-sdd/specs/009-informes-personal/spec.md) | RF08 (parcial) | S | 3 | 5 |
+| 21 | HU17 | Rol administrador: usuarios, personal, médicos y horarios | [010](../05-desarrollo-sdd/specs/010-rol-administrador/spec.md) | RF09 (parcial) | S | 8 | 5 |
 | — | HU16-b | Informes del establecimiento para un rol superior (jefatura) | — | RF08 | C | — | Futuro |
 | — | HU03–HU08 | HCE, referencias, dashboard, reportes, auditoría | — | RF04–RF09 | W | — | Futuro |
 
@@ -73,4 +74,5 @@ Las historias HU01–HU08 vienen de `docs/01-analisis-de-sistema/02-historias-de
 | HU14 | RF03 | 007 | CA-007-1 … CA-007-10 |
 | HU15 | RF02 | 008 | CA-008-1 … CA-008-10 |
 | HU16 | RF08 (parcial) | 009 | CA-009-1 … CA-009-7 |
+| HU17 | RF09 (parcial) | 010 | CA-010-1 … CA-010-12 |
 | HT01, HT02 | RF02, RF03 | 001 | CA-001-1 … CA-001-8 |

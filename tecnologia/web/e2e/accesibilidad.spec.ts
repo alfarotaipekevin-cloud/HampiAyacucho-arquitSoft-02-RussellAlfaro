@@ -84,6 +84,30 @@ test.describe('EQ-05 · Accesibilidad WCAG 2.1 AA', () => {
     expect(r.violations.filter((v) => v.impact === 'critical')).toEqual([]);
   });
 
+  test('Administración (spec 010): resumen, usuarios y horarios sin errores críticos', async ({ page }) => {
+    await page.goto('/ingresar');
+    await page.getByLabel('Número de documento').fill('70000097');
+    await page.getByLabel('Contraseña', { exact: true }).fill('Hampi2026');
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+    await page.getByRole('link', { name: 'Abrir administración' }).click();
+    await expect(page.getByRole('heading', { name: 'Ocupación de cupos · próximos 7 días' })).toBeVisible();
+    const resumenAdmin = await auditar(page, 'Administración · resumen');
+    expect(resumenAdmin.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+
+    await page.getByRole('button', { name: 'Usuarios', exact: true }).click();
+    await page.getByLabel('Buscar').fill('70000099');
+    await page.getByRole('button', { name: /Gestionar la cuenta de Personal de Salud/ }).click();
+    await expect(page.getByRole('heading', { name: 'Establecimiento donde trabaja' })).toBeVisible();
+    const panel = await auditar(page, 'Administración · gestionar cuenta');
+    expect(panel.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+    await page.getByRole('button', { name: 'Cerrar panel' }).click();
+
+    await page.getByRole('button', { name: 'Médicos y horarios', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'H. Regional Ayacucho' })).toBeVisible();
+    const horarios = await auditar(page, 'Administración · médicos y horarios');
+    expect(horarios.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+  });
+
   test('Admisión (personal de salud, spec 007): sin errores críticos', async ({ page }) => {
     await page.goto('/ingresar');
     await page.getByLabel('Número de documento').fill('70000099');
