@@ -1,0 +1,45 @@
+flowchart LR
+    USR["<b>Paciente · Personal de Salud</b><br/>[Navegador: PC o celular]"]
+
+    subgraph GH["GitHub [Repositorio]"]
+        direction TB
+        REPO["<b>HampiAyacucho-arquitSoft-02</b><br/>main: código, docs,<br/>render.yaml, vercel.json"]
+        CI["<b>GitHub Actions</b><br/>ci.yml: Jest, build Angular,<br/>Docker Compose + Playwright"]
+    end
+
+    subgraph VERCEL["Vercel [PaaS · CDN global]"]
+        WEB["<b>Aplicación web</b><br/>[SPA Angular 21, estática]<br/>configuracion.js → URL de la API"]
+    end
+
+    subgraph RENDER["Render [PaaS · contenedores Docker, plan gratuito]"]
+        direction TB
+        API["<b>hampi-api</b><br/>[Docker: Node.js 22 + Express]<br/>Monolito modular: identidad,<br/>portal, citas · caché en memoria"]
+        PIDE["<b>hampi-mock-pide-reniec</b><br/>[Docker: Node.js]<br/>Simulador PIDE / RENIEC"]
+        SMS["<b>hampi-mock-sms</b><br/>[Docker: Node.js]<br/>Simulador de SMS"]
+    end
+
+    subgraph NEON["Neon [PostgreSQL serverless · AWS us-east-2]"]
+        DB[("<b>neondb</b><br/>[PostgreSQL]<br/>usuarios, cupos, citas")]
+    end
+
+    USR -- "HTTPS" --> WEB
+    USR -- "HTTPS/JSON + JWT<br/>/api/v1" --> API
+    WEB -. "entrega HTML, JS, CSS" .-> USR
+    API -- "SQL sobre TLS<br/>(sslmode=require)" --> DB
+    API -- "HTTPS/REST<br/>consulta DNI" --> PIDE
+    API -- "HTTPS/REST<br/>envía SMS" --> SMS
+
+    REPO -- "push a main →<br/>despliegue automático" --> WEB
+    REPO -- "push a main →<br/>Blueprint render.yaml" --> API
+    REPO -- "cada PR y push" --> CI
+
+    classDef person fill:#08427b,stroke:#052e56,color:#ffffff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#ffffff
+    classDef mock fill:#999999,stroke:#6b6b6b,color:#ffffff
+    classDef db fill:#2e6295,stroke:#1d3f63,color:#ffffff
+    classDef tool fill:#f5f5f5,stroke:#6b6b6b,color:#1c1c1c
+    class USR person
+    class WEB,API container
+    class PIDE,SMS mock
+    class DB db
+    class REPO,CI tool
