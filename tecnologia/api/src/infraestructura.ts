@@ -73,8 +73,11 @@ export async function crearInfraestructuraMemoria(c: ConfiguracionInfraestructur
   };
 }
 
-/** PostgreSQL: aplica las migraciones pendientes y siembra el catálogo, los cupos y las cuentas demo. */
-export async function crearInfraestructuraPostgres(c: ConfiguracionInfraestructura, bd: Pool): Promise<Infraestructura> {
+/**
+ * PostgreSQL: aplica las migraciones pendientes y siembra el catálogo, los cupos y las cuentas demo.
+ * bdLectura (opcional, ADR-007): réplica de lectura para el catálogo y la búsqueda de cupos.
+ */
+export async function crearInfraestructuraPostgres(c: ConfiguracionInfraestructura, bd: Pool, bdLectura: Pool = bd): Promise<Infraestructura> {
   const comunes = serviciosComunes(c);
   await migrar(bd);
   const hashDemo = await comunes.hasheador.hashear(CONTRASENA_DEMO);
@@ -93,10 +96,10 @@ export async function crearInfraestructuraPostgres(c: ConfiguracionInfraestructu
     ...comunes,
     usuarios: new UsuariosPostgresRepository(bd),
     codigos: new CodigosPostgresRepository(bd),
-    catalogo: new CatalogoPostgresRepository(bd),
+    catalogo: new CatalogoPostgresRepository(bdLectura),
     personal: new PersonalPostgresRepository(bd),
     resumenAdmin: new ResumenAdminPostgres(bd),
-    ...conCache(new CuposPostgresRepository(bd), new CitasPostgresRepository(bd), new ProgramacionesPostgresRepository(bd), c.cache ?? new CacheMemoria()),
+    ...conCache(new CuposPostgresRepository(bd, bdLectura), new CitasPostgresRepository(bd), new ProgramacionesPostgresRepository(bd), c.cache ?? new CacheMemoria()),
   };
 }
 

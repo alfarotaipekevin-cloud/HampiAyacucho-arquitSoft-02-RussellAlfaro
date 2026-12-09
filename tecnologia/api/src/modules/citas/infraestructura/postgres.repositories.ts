@@ -69,8 +69,12 @@ interface FilaCupo {
   fechaHora: Date; duracionMin: number; estado: EstadoCupo;
 }
 
+/**
+ * ADR-007: las búsquedas de cupos (lectura masiva) pueden ir a una réplica de lectura.
+ * buscarPorId se usa al reservar, así que siempre lee del primario (sin retraso de réplica).
+ */
 export class CuposPostgresRepository implements RepositorioCupos {
-  constructor(private readonly bd: Pool) {}
+  constructor(private readonly bd: Pool, private readonly bdLectura: Pool = bd) {}
 
   async buscarPorId(id: string) {
     const { rows } = await this.bd.query<FilaCupo>(`SELECT ${COLUMNAS_CUPO} FROM cupos c WHERE c.id = $1`, [id]);
@@ -78,7 +82,7 @@ export class CuposPostgresRepository implements RepositorioCupos {
   }
 
   async disponibles(especialidadId: string, establecimientoId: string, desde: Date, hasta: Date) {
-    const { rows } = await this.bd.query<FilaCupo>(
+    const { rows } = await this.bdLectura.query<FilaCupo>(
       `SELECT ${COLUMNAS_CUPO} FROM cupos c
        WHERE c.especialidad_id = $1 AND c.establecimiento_id = $2 AND c.estado = 'DISPONIBLE'
          AND c.fecha_hora > $3 AND c.fecha_hora < $4

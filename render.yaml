@@ -1,10 +1,20 @@
 # Blueprint de Render para Hampi Ayacucho (ADR-009). Ver docs/06-scrum/03-guia-de-despliegue.md
 # Render > New > Blueprint > elegir este repositorio. DATABASE_URL se pega a mano (Neon).
+# Spec 011: autoDeployTrigger off porque el CD de GitHub Actions despliega solo cuando el CI pasa
+# (deploy hooks, ver .github/workflows/ci.yml, job "desplegar").
 services:
+  # ADR-004 / spec 011: caché Redis en la nube (Render Key Value gratuito, solo red interna).
+  - type: keyvalue
+    name: hampi-cache
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # solo servicios de Render en la misma región
+
   - type: web
     name: hampi-mock-pide-reniec
     runtime: docker
     plan: free
+    autoDeployTrigger: off
     dockerfilePath: ./tecnologia/simuladores/mock-pide-reniec/Dockerfile
     dockerContext: ./tecnologia/simuladores/mock-pide-reniec
     healthCheckPath: /salud
@@ -23,6 +33,7 @@ services:
     name: hampi-mock-sms
     runtime: docker
     plan: free
+    autoDeployTrigger: off
     dockerfilePath: ./tecnologia/simuladores/mock-sms/Dockerfile
     dockerContext: ./tecnologia/simuladores/mock-sms
     healthCheckPath: /salud
@@ -37,6 +48,7 @@ services:
     name: hampi-api
     runtime: docker
     plan: free
+    autoDeployTrigger: off
     dockerfilePath: ./tecnologia/api/Dockerfile
     dockerContext: ./tecnologia/api
     healthCheckPath: /salud
@@ -68,5 +80,14 @@ services:
         value: "60000" # en el plan gratuito los simuladores tardan en "despertar"
       - key: CITAS_DEMO
         value: "true" # citas ficticias de cada día para la demo de admisión (db/citas-demo.ts)
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: hampi-cache
+          property: connectionString
+      - key: PG_POOL_MAX
+        value: "10" # Neon gratis: usar la URL "-pooler" (PgBouncer) en DATABASE_URL
+      - key: DATABASE_URL_LECTURA
+        sync: false # opcional (ADR-007): URL de una réplica de lectura de Neon
       - key: CORS_ORIGEN
         sync: false # URL de Vercel del frontend (Sprint 3), separadas por comas

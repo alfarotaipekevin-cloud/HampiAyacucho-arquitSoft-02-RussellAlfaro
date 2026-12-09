@@ -32,6 +32,9 @@ export interface Infraestructura {
   cache?: Cache;
 }
 
+/** Versión desplegada: Render define RENDER_GIT_COMMIT; la prueba de humo del CD la compara con el commit (spec 011). */
+const VERSION = process.env.RENDER_GIT_COMMIT ?? process.env.GIT_COMMIT ?? 'local';
+
 /** CORS: solo los orígenes configurados pueden llamar a la API desde el navegador. */
 const cors = (origenes: string[]): RequestHandler => (req, res, next) => {
   const origen = req.headers.origin;
@@ -91,7 +94,8 @@ export function crearApp(infra: Infraestructura, opciones: { origenesCors?: stri
   app.use(express.json({ limit: '50kb' }));
 
   app.get('/salud', (_req, res) => {
-    res.json({ estado: 'ok', servicio: 'hampi-api', cache: infra.cache?.estadisticas() });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ estado: 'ok', servicio: 'hampi-api', version: VERSION, cache: infra.cache?.estadisticas() });
   });
   // Documentación OpenAPI/Swagger (Sprint 2, actividad 4)
   app.get('/api/docs/openapi.json', (_req, res) => {
@@ -99,6 +103,12 @@ export function crearApp(infra: Infraestructura, opciones: { origenesCors?: stri
   });
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(documentoOpenApi, { customSiteTitle: 'Hampi Ayacucho · API' }));
 
+  // Caché HTTP (spec 011): por defecto ninguna respuesta con datos de pacientes se guarda en navegadores,
+  // proxies ni CDN (Cloudflare). Las rutas del catálogo lo sobrescriben con una caché privada corta.
+  app.use('/api/v1', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api/v1/identidad', identidad.rutas);
   app.use('/api/v1/portal', portal.rutas);
   app.use('/api/v1/citas', citas.rutas);

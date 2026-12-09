@@ -10,6 +10,8 @@ import { AdmisionUseCase } from '../aplicacion/admision.use-case';
 import { InformeCitasUseCase } from '../aplicacion/informe-citas.use-case';
 import { AdministracionCitasUseCase } from '../aplicacion/administracion-citas.use-case';
 
+const CACHE_CATALOGO = 'private, max-age=300';
+
 interface CasosDeUso {
   disponibilidad: ConsultarDisponibilidadUseCase;
   reservarCita: ReservarCitaUseCase;
@@ -36,10 +38,13 @@ export function crearRutasCitas(casos: CasosDeUso, s: Seguridad): Router {
   rutas.use(s.autenticar);
 
   // Spec 004 · disponibilidad
+  // Caché HTTP (spec 011): el catálogo casi no cambia; el navegador lo guarda 5 minutos (privado: va con token).
   rutas.get('/especialidades', s.verCatalogo, async (_req, res) => {
+    res.setHeader('Cache-Control', CACHE_CATALOGO);
     res.json(await casos.disponibilidad.especialidades());
   });
   rutas.get('/establecimientos', s.verCatalogo, async (req, res) => {
+    res.setHeader('Cache-Control', CACHE_CATALOGO);
     res.json(await casos.disponibilidad.establecimientos(req.query.especialidadId));
   });
   rutas.get('/cupos', s.verCatalogo, async (req, res) => {
