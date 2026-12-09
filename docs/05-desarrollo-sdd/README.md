@@ -14,3 +14,4 @@ Las reglas del proceso están en la [constitución](00-constitucion.md). Cada fu
 | [008](specs/008-reprogramar-cita/spec.md) | Reprogramar cita a otro horario del mismo servicio, conservando el QR | HU15 | 4 (Sprint 2 del curso) | Implementada |
 | [009](specs/009-informes-personal/spec.md) | Informes de citas del servicio para el personal de salud (cifras, CSV, impresión) | HU16 | 5 | Implementada |
 | [010](specs/010-rol-administrador/spec.md) | Rol administrador: resumen, usuarios, personal por establecimiento, médicos y horarios | HU17 | 5 | Implementada |
+| [011](specs/011-nube-escalable/spec.md) | Nube escalable: Redis en la nube, caché HTTP, réplica de lectura, CD, k6 en producción y Cloudflare | HT08, HT09 | 6 (curso de teoría) | Implementada (falta dominio) |

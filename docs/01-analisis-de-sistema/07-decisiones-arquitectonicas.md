@@ -15,6 +15,7 @@ Un **ADR (Architecture Decision Record)** documenta una decisión importante del
 | **ADR-007** | Réplica de lectura y múltiples instancias | DA05 - Disponibilidad | Evitar que reportes y consultas bloqueen el registro de citas. | Base de datos principal para escritura, réplica para lectura y balanceador de carga. |
 | **ADR-008** | Simuladores de servicios externos y entorno con Docker Compose | DA04 - Integración externa | Sin acceso a la PIDE ni a un proveedor de SMS en un proyecto académico; todo el equipo necesita el mismo entorno. | Servicios `mock-pide-reniec` y `mock-sms` en contenedores, junto a PostgreSQL. |
 | **ADR-009** | Despliegue en la nube con planes gratuitos | DA05 - Disponibilidad | Presentar el sistema desde una URL pública con HTTPS sin costo. | Vercel (web) · Render (API y simuladores, `render.yaml`) · Neon (PostgreSQL). |
+| **ADR-010** | Cloudflare como DNS y CDN, y entrega continua controlada por el CI | DA01 - Rendimiento; DA05 - Disponibilidad | Tener dominio propio, caché en el borde y protección, y que a producción solo llegue código probado. | Cloudflare (DNS, proxy, SSL) delante de Vercel y Render; job `desplegar` en GitHub Actions (spec 011). |
 
 ---
 
@@ -56,3 +57,11 @@ Un **ADR (Architecture Decision Record)** documenta una decisión importante del
 - **Decisión:** Opción A, aprobada por el Product Owner el 2026-10-23.
 - **Consecuencias:** (+) Costo cero, HTTPS automático y despliegue al hacer push. (−) El plan gratuito de Render suspende el servicio inactivo y la primera petición tarda unos 30 a 60 s.
 - **Estado:** aprobado. Configuración en `render.yaml` y pasos en `docs/06-scrum/03-guia-de-despliegue.md`.
+
+### ADR-010: Cloudflare (DNS y CDN) y entrega continua
+- **Contexto:** El curso de teoría pide dominio o subdominio con DNS y CDN, y CI/CD. Hasta el 09/12/2026 se usaban las direcciones gratuitas (`*.vercel.app`, `*.onrender.com`) y Render/Vercel desplegaban cada push aunque el CI fallara.
+- **Alternativas evaluadas:** (A) Cloudflare como DNS y proxy delante de Vercel y Render; (B) solo la CDN de Vercel con dominio propio; (C) seguir con las direcciones gratuitas.
+- **Decisión:** Opción A. Cloudflare plan gratuito: DNS, proxy (CDN y WAF) y SSL "Full (strict)". El despliegue pasa a ser el último job del pipeline: deploy hooks de Render y Vercel CLI, solo si el CI pasó, y prueba de humo con k6 al final.
+- **Consecuencias:** (+) Dominio propio, caché en el borde para los archivos estáticos, protección DDoS y despliegues solo con código probado. (−) Hay que comprar o conseguir un dominio y mantener los secretos del CD en GitHub. La API nunca se cachea en la CDN (`no-store`).
+- **Estado:** CD implementado (spec 011); Cloudflare pendiente de la compra del dominio.
+
