@@ -55,6 +55,8 @@ jobs:
           cache: npm
           cache-dependency-path: tecnologia/web/package-lock.json
       - run: npm ci
+      - name: Pruebas unitarias de la web (Vitest, spec 011)
+        run: npm test
       - run: npm run build
 
   docker-compose:
@@ -115,3 +117,90 @@ jobs:
       - name: Apagar
         if: always()
         run: docker compose down -v
+
+  # ── CD (spec 011) ─────────────────────────────────────────────────────────────
+  # Solo en main del repositorio que está conectado a la nube y solo si TODO el CI pasó.
+  # Render y Vercel ya no despliegan solos (render.yaml: autoDeployTrigger off; vercel.json: git off en main).
+  # Secretos (Settings > Secrets and variables > Actions):
+  #   RENDER_DEPLOY_HOOK_API (obligatorio), RENDER_DEPLOY_HOOK_PIDE y RENDER_DEPLOY_HOOK_SMS (opcionales),
+  #   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
+  # Variables opcionales: URL_API y URL_WEB (por defecto, las de Render y Vercel; cambian con el dominio propio).
+  desplegar:
+    name: Desplegar a producción (CD)
+    runs-on: ubuntu-latest
+    needs: [pruebas, web, docker-compose]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'alfarotaipekevin-cloud/HampiAyacucho-arquitSoft-02-RussellAlfaro'
+    concurrency: { group: produccion, cancel-in-progress: false }
+    environment:
+      name: produccion
+      url: ${{ vars.URL_WEB || 'https://hampi-ayacucho-arquit-soft-02-russe.vercel.app' }}
+    env:
+      URL_API: ${{ vars.URL_API || 'https://hampi-api.onrender.com' }}
+      URL_WEB: ${{ vars.URL_WEB || 'https://hampi-ayacucho-arquit-soft-02-russe.vercel.app' }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar que los secretos del CD existen
+        env:
+          HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          falta=0
+          for v in HOOK_API VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v (ver docs/09-nube-escalable/02-cd-y-configuracion.md)"; falta=1; fi
+          done
+          exit $falta
+
+      - name: Desplegar la API y los simuladores en Render (deploy hooks)
+        env:
+          HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+          HOOK_PIDE: ${{ secrets.RENDER_DEPLOY_HOOK_PIDE }}
+          HOOK_SMS: ${{ secrets.RENDER_DEPLOY_HOOK_SMS }}
+        run: |
+          for hook in "$HOOK_PIDE" "$HOOK_SMS" "$HOOK_API"; do
+            [ -n "$hook" ] && curl -fsS -X POST "$hook" > /dev/null && echo "Despliegue solicitado"
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Desplegar la web en Vercel (producción)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npm i -g vercel@latest
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+
+      - name: Esperar a que Render sirva este commit
+        run: |
+          for i in $(seq 1 60); do
+            version=$(curl -fsS --max-time 90 "$URL_API/salud" | jq -r '.version // ""' || true)
+            echo "Intento $i: versión en producción = ${version:-?}"
+            [ "$version" = "$GITHUB_SHA" ] && exit 0
+            sleep 15
+          done
+          echo "::error::Después de 15 minutos la API no sirve el commit $GITHUB_SHA"
+          exit 1
+
+      - name: Prueba de humo (salud, web, RENIEC simulado y caché)
+        run: |
+          curl -fsS "$URL_WEB" | grep -q 'configuracion.js'
+          curl -fsS --max-time 90 -X POST "$URL_API/api/v1/identidad/registro/verificar" \
+            -H 'Content-Type: application/json' -d '{"dni":"70000002","fechaNacimiento":"1985-11-02"}' | grep -q 'nombreCompleto'
+          tipo=$(curl -fsS "$URL_API/salud" | jq -r '.cache.tipo')
+          echo "Caché en producción: $tipo"
+          [ "$tipo" = "redis" ] || echo "::warning::La API en la nube no usa Redis (tipo=$tipo). Revisa REDIS_URL en Render."
+
+      - uses: grafana/setup-k6-action@v1
+      - name: Prueba de humo con k6 (EQ-07, perfil humo)
+        working-directory: tecnologia/pruebas-calidad/k6
+        run: k6 run -e API_URL="$URL_API" -e PERFIL=humo eq07-nube.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-humo-produccion
+          path: tecnologia/pruebas-calidad/k6/resultados/eq07-nube-humo.*
+          retention-days: 30
