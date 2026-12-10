@@ -126,7 +126,7 @@ export class CitasMemoriaRepository implements RepositorioCitas {
     }
     nuevo.estado = 'OCUPADO';
     const anterior = this.cupos.filas.get(cupoAnteriorId);
-    if (anterior) anterior.estado = 'DISPONIBLE';
+    if (anterior) anterior.estado = anterior.suspendido ? 'ANULADO' : 'DISPONIBLE';
     this.filas.set(cita.id, this.aFila(cita));
   }
 
@@ -152,11 +152,19 @@ export class CitasMemoriaRepository implements RepositorioCitas {
       .sort((a, b) => a.cupo.fechaHora.getTime() - b.cupo.fechaHora.getTime());
   }
 
+  async delMedico(medicoId: string, dia: string) {
+    return [...this.filas.values()]
+      .filter((f) => this.cupos.filas.get(f.cupoId)?.medicoId === medicoId)
+      .map((f) => this.aCita(f))
+      .filter((c) => diaEnLima(c.cupo.fechaHora) === dia)
+      .sort((a, b) => a.cupo.fechaHora.getTime() - b.cupo.fechaHora.getTime());
+  }
+
   private aFila(cita: Cita): FilaCita {
     return {
       id: cita.id, codigo: cita.codigo, pacienteId: cita.pacienteId, dniPaciente: cita.dniPaciente,
       cupoId: cita.cupo.id, estado: cita.estado, notificacion: cita.notificacion, creadaEn: cita.creadaEn,
-      llegadaEn: cita.llegadaEn, reprogramaciones: cita.reprogramaciones,
+      llegadaEn: cita.llegadaEn, reprogramaciones: cita.reprogramaciones, porReprogramar: cita.porReprogramar,
     };
   }
 

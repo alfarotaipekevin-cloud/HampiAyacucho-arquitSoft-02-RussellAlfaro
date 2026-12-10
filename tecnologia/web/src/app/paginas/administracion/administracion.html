@@ -4,7 +4,7 @@
   <div class="interior">
     <p class="fecha-hoy">{{ hoy }}</p>
     <h1>Administración</h1>
-    <p>Cuentas de usuario, personal de cada establecimiento y horarios de atención de los médicos.</p>
+    <p>Cuentas de usuario, personal de cada establecimiento, horarios fijos y el rol de turnos mensual de los médicos.</p>
   </div>
 </section>
 
@@ -20,9 +20,17 @@
     </button>
     <button type="button" class="pestana" [attr.aria-pressed]="vista() === 'horarios'" (click)="elegirVista('horarios')">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-      Médicos y horarios
+      Horarios fijos
+    </button>
+    <button type="button" class="pestana" [attr.aria-pressed]="vista() === 'turnos'" (click)="elegirVista('turnos')">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M8 3v4M16 3v4M3 10h18M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2" /></svg>
+      Rol de turnos
     </button>
   </nav>
+
+  @if (vista() === 'turnos') {
+    <app-rol-turnos [catalogo]="catalogo()" />
+  }
 
   @if (exito()) {
     <p class="aviso exito" role="status">✅ {{ exito() }}</p>

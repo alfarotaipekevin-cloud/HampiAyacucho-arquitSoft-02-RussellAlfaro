@@ -1,0 +1,137 @@
+/* Spec 012 · Rol de turnos: colores por turno y calendario con desplazamiento lateral */
+:host {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  --t-m: #dceefb; --t-m-txt: #12507f;
+  --t-t: #ffe9c7; --t-t-txt: #8a4b00;
+  --t-gd: #ead9f7; --t-gd-txt: #5b2a86;
+  --t-gn: #2f2a4f; --t-gn-txt: #ffffff;
+  --t-l: #f1f3f4; --t-l-txt: #78858c;
+  --t-aus: #fde3ec; --t-aus-txt: #a3214f;
+}
+.rol-herramientas { align-items: flex-end; }
+.selector-mes { display: flex; align-items: center; gap: 8px; }
+.flecha-mes { width: 40px; height: 40px; padding: 0; font-size: 1.3rem; line-height: 1; }
+.nombre-mes { min-width: 130px; text-align: center; font-weight: 700; color: var(--primario-osc); }
+.acciones-rol { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.acciones-rol .boton { width: auto; }
+.omitidos { padding: 12px 16px !important; }
+.omitidos summary { cursor: pointer; font-weight: 600; color: var(--ambar); }
+.omitidos ul { margin: 8px 0 0; padding-left: 20px; font-size: 0.9rem; }
+
+.pinceles { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; padding: 16px 20px !important; }
+.pinceles-texto { flex: 1 1 260px; }
+.pinceles-texto h2 { margin: 0 0 4px; font-size: 1.1rem; }
+.pinceles-texto p { margin: 0; font-size: 0.9rem; }
+.paleta { display: flex; gap: 8px; flex-wrap: wrap; }
+.pincel {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px;
+  background: var(--blanco); border: 2px solid var(--borde); border-radius: 12px; text-align: left; font-weight: 400;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.pincel:hover { transform: translateY(-1px); }
+.pincel[aria-checked='true'] { border-color: var(--primario); box-shadow: 0 0 0 3px var(--primario-claro); }
+.pincel-texto { display: grid; line-height: 1.2; font-size: 0.88rem; }
+.pincel-texto .suave { font-size: 0.78rem; }
+
+.muestra {
+  display: inline-grid; place-items: center; min-width: 34px; height: 30px; padding: 0 4px;
+  border-radius: 8px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.02em;
+}
+[data-tipo='M'] { background: var(--t-m); color: var(--t-m-txt); }
+[data-tipo='T'] { background: var(--t-t); color: var(--t-t-txt); }
+[data-tipo='GD'] { background: var(--t-gd); color: var(--t-gd-txt); }
+[data-tipo='GN'] { background: var(--t-gn); color: var(--t-gn-txt); }
+[data-tipo='L'] { background: var(--t-l); color: var(--t-l-txt); }
+[data-tipo='AUS'] {
+  background: repeating-linear-gradient(135deg, var(--t-aus), var(--t-aus) 6px, #fbd0de 6px, #fbd0de 12px);
+  color: var(--t-aus-txt);
+}
+.pincel[data-tipo] { background: var(--blanco); color: var(--texto); }
+
+.cifras-rol { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; margin: 0 !important; }
+
+.calendario-rol { padding: 12px !important; min-width: 0; }
+.rol-scroll {
+  overflow-x: auto; overscroll-behavior-x: contain; border-radius: 10px; border: 1px solid #eef0f2;
+  scrollbar-width: thin;
+}
+.rol-scroll:focus-visible { outline: 3px solid var(--primario-claro); }
+.rol-tabla { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; }
+.rol-tabla th, .rol-tabla td { padding: 3px; border-bottom: 1px solid #f1f2f3; }
+.rol-tabla thead th { position: sticky; top: 0; background: var(--blanco); z-index: 1; }
+.col-medico {
+  position: sticky; left: 0; z-index: 2; background: var(--blanco); text-align: left;
+  min-width: 230px; max-width: 230px; box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.15);
+}
+thead .col-medico { z-index: 3; font-size: 0.85rem; color: var(--texto-suave); padding-left: 12px; }
+.col-dia { width: 40px; text-align: center; font-weight: 400; }
+.dia-semana { display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--texto-suave); }
+.dia-numero { display: block; font-weight: 700; font-size: 0.95rem; }
+.col-dia.domingo .dia-numero { color: var(--rojo); }
+.col-dia.pasado { opacity: 0.55; }
+.col-dia.hoy .dia-numero {
+  background: var(--primario); color: var(--blanco); border-radius: 50%;
+  width: 26px; height: 26px; line-height: 26px; margin: 0 auto;
+}
+td.hoy { background: var(--primario-claro); }
+td.domingo { background: #fbf7f8; }
+
+.medico-rol {
+  display: flex; gap: 10px; align-items: center; width: 100%; padding: 6px 8px; border: 0; border-radius: 10px;
+  background: none; text-align: left; font-weight: 400; color: inherit;
+}
+.medico-rol:hover, .medico-rol:focus-visible { background: var(--primario-claro); }
+.avatar-medico {
+  width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--exito-claro); color: var(--exito-osc); font-weight: 700; font-size: 0.85rem;
+}
+.datos-medico { display: grid; min-width: 0; line-height: 1.25; }
+.datos-medico b, .datos-medico .suave { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; }
+.datos-medico .suave { font-size: 0.76rem; }
+.horas-medico { display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--texto-suave); margin-top: 3px; }
+.pista-horas { flex: 1; height: 5px; border-radius: 99px; background: #eceff1; overflow: hidden; }
+.relleno-horas { display: block; height: 100%; background: var(--exito); border-radius: 99px; transition: width 0.3s; }
+.horas-medico.cerca { color: var(--ambar); font-weight: 700; }
+.horas-medico.cerca .relleno-horas { background: #e0a100; }
+tr.inactivo .col-medico { opacity: 0.6; }
+
+.celda-turno {
+  width: 38px; height: 38px; padding: 0; border: 0; border-radius: 9px; font-size: 0.74rem; font-weight: 800;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.celda-turno.vacia { background: transparent; color: #c3cacd; border: 1px dashed #dde1e3; }
+.celda-turno:not(:disabled):hover { transform: scale(1.08); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15); }
+.celda-turno:disabled { cursor: default; opacity: 0.55; }
+.celda-turno.ocupada { animation: latido 0.8s ease infinite; }
+@keyframes latido { 50% { opacity: 0.4; } }
+
+.leyenda-rol {
+  list-style: none; margin: 12px 4px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 18px;
+  font-size: 0.85rem; color: var(--texto-suave); align-items: center;
+}
+.leyenda-rol li { display: flex; align-items: center; gap: 6px; }
+.leyenda-rol .muestra { min-width: 30px; height: 24px; font-size: 0.7rem; }
+.canales-rol { flex-basis: 100%; display: block !important; line-height: 1.8; }
+.canales-rol b { color: var(--texto); margin-left: 4px; }
+
+.item-panel {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  background: var(--fondo); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; font-size: 0.88rem;
+}
+.item-panel .texto { padding: 0; flex-shrink: 0; }
+
+@media (max-width: 760px) {
+  .acciones-rol { margin-left: 0; width: 100%; }
+  .acciones-rol .boton { flex: 1 1 0; }
+  .selector-mes { width: 100%; justify-content: space-between; }
+  .cifras-rol { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .col-medico { min-width: 150px; max-width: 150px; }
+  .avatar-medico { display: none; }
+  .pincel { flex: 1 1 calc(50% - 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celda-turno, .pincel { transition: none; }
+  .celda-turno.ocupada { animation: none; }
+}

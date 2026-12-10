@@ -2,6 +2,10 @@ import { Especialidad, Establecimiento } from './catalogo';
 import { Cita } from './cita';
 import { Cupo } from './cupo';
 import { Programacion } from './programacion';
+import type { DatosCupo } from './cupo';
+import { Medico } from './medico';
+import { Ausencia, Bloqueo, Turno } from './turnos';
+import { Atencion } from './atencion';
 
 /** Puerto de lectura del catálogo de la red de salud. */
 export interface RepositorioCatalogo {
@@ -44,6 +48,8 @@ export interface RepositorioCitas {
   buscarPorCodigo(codigo: string): Promise<Cita | null>;
   /** Spec 007 · agenda: citas de un día ('AAAA-MM-DD') de un servicio en un establecimiento, por hora. */
   delDia(establecimientoId: string, especialidadId: string, dia: string): Promise<Cita[]>;
+  /** Spec 013 · agenda del médico: citas de un día de los cupos de ese médico, por hora. */
+  delMedico(medicoId: string, dia: string): Promise<Cita[]>;
 }
 
 /** Spec 007 · RA-01: en qué establecimiento trabaja cada persona del personal de salud. */
@@ -84,4 +90,59 @@ export interface ResumenCitasAdmin {
 export interface RepositorioResumenAdmin {
   /** Citas de hoy y próximos 7 días; ocupación de cupos de los próximos 7 días por establecimiento. */
   resumen(hoy: string, ahora: Date): Promise<ResumenCitasAdmin>;
+}
+
+/** Spec 012 · cita que quedó sin médico (ausencia, bloqueo o cambio de turno) y debe reprogramarse. */
+export interface CitaAfectada {
+  citaId: string;
+  pacienteId: string;
+  codigo: string;
+  fechaHora: Date;
+  especialidadId: string;
+  establecimientoId: string;
+  consultorio: string;
+}
+
+export interface ResultadoSincronizacion {
+  /** Cupos nuevos o reactivados. */
+  ofrecidos: number;
+  /** Cupos libres que se anularon. */
+  anulados: number;
+  /** Citas que quedaron por reprogramar en esta sincronización (RT-12). */
+  afectadas: CitaAfectada[];
+  /** Citas que vuelven a tener médico (p. ej. se anuló la ausencia). */
+  restablecidas: number;
+}
+
+/** Spec 012 · médicos, rol de turnos, ausencias y bloqueos, y la sincronización de sus cupos. */
+export interface RepositorioTurnos {
+  medicos(filtro?: { establecimientoId?: string; especialidadId?: string }): Promise<Medico[]>;
+  medico(id: string): Promise<Medico | null>;
+  medicoPorDni(dni: string): Promise<Medico | null>;
+  medicoPorCmp(cmp: string): Promise<Medico | null>;
+  guardarMedico(medico: Medico): Promise<void>;
+  /** Turnos de esos médicos entre dos días 'AAAA-MM-DD' (incluidos). */
+  turnos(medicoIds: string[], desde: string, hasta: string): Promise<Turno[]>;
+  guardarTurnos(turnos: Turno[]): Promise<void>;
+  ausencias(medicoIds: string[]): Promise<Ausencia[]>;
+  ausencia(id: string): Promise<Ausencia | null>;
+  guardarAusencia(ausencia: Ausencia): Promise<void>;
+  bloqueos(medicoIds: string[], desde: string, hasta: string): Promise<Bloqueo[]>;
+  bloqueo(id: string): Promise<Bloqueo | null>;
+  guardarBloqueo(bloqueo: Bloqueo): Promise<void>;
+  /**
+   * RT-11 y RT-12 en una sola operación atómica: deja los cupos futuros del médico en esos días
+   * iguales a `deseados`. Crea o reactiva los que faltan, anula los libres que sobran,
+   * suspende los ocupados que sobran (su cita queda por reprogramar) y restablece los que vuelven.
+   */
+  sincronizarCupos(medico: Medico, dias: string[], deseados: DatosCupo[], ahora: Date): Promise<ResultadoSincronizacion>;
+}
+
+/** Spec 013 · registro de la atención que hace el médico. */
+export interface RepositorioAtenciones {
+  /** Guarda la atención y marca la cita como ATENDIDA en una sola operación. */
+  registrar(atencion: Atencion, cita: Cita): Promise<void>;
+  deCita(citaId: string): Promise<Atencion | null>;
+  /** Últimas atenciones del paciente, de la más reciente a la más antigua. */
+  delPaciente(pacienteId: string, limite: number): Promise<Atencion[]>;
 }

@@ -43,7 +43,8 @@ export class ConsultarDisponibilidadUseCase {
     const hasta = this.minimo(sumarDias(inicio, 1), this.limiteApertura(ahora));
     if (desde >= hasta) return [];
 
-    const cupos = await this.repoCupos.disponibles(especialidadId, establecimientoId, desde, hasta);
+    // Spec 012 · RT-10: en la web solo se ofrecen los cupos WEB; los de ventanilla y referencia los da admisión.
+    const cupos = (await this.repoCupos.disponibles(especialidadId, establecimientoId, desde, hasta)).filter((c) => c.canal === 'WEB');
     return cupos.map((c) => ({ id: c.id, fechaHora: formatoLima(c.fechaHora), consultorio: c.consultorio, medico: c.medico }));
   }
 
@@ -51,7 +52,7 @@ export class ConsultarDisponibilidadUseCase {
   async fechas(filtro: { especialidadId: unknown; establecimientoId: unknown }) {
     const { especialidadId, establecimientoId } = await this.validarFiltro(filtro);
     const ahora = this.reloj.ahora();
-    const cupos = await this.repoCupos.disponibles(especialidadId, establecimientoId, ahora, this.limiteApertura(ahora));
+    const cupos = (await this.repoCupos.disponibles(especialidadId, establecimientoId, ahora, this.limiteApertura(ahora))).filter((c) => c.canal === 'WEB');
     return [...new Set(cupos.map((c) => diaEnLima(c.fechaHora)))];
   }
 

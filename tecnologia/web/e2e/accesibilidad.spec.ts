@@ -102,10 +102,27 @@ test.describe('EQ-05 · Accesibilidad WCAG 2.1 AA', () => {
     expect(panel.violations.filter((v) => v.impact === 'critical')).toEqual([]);
     await page.getByRole('button', { name: 'Cerrar panel' }).click();
 
-    await page.getByRole('button', { name: 'Médicos y horarios', exact: true }).click();
+    await page.getByRole('button', { name: 'Horarios fijos', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'H. Regional Ayacucho' })).toBeVisible();
-    const horarios = await auditar(page, 'Administración · médicos y horarios');
+    const horarios = await auditar(page, 'Administración · horarios fijos');
     expect(horarios.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+
+    // Spec 012: rol de turnos mensual
+    await page.getByRole('button', { name: 'Rol de turnos', exact: true }).click();
+    await expect(page.locator('.rol-tabla')).toBeVisible();
+    const rol = await auditar(page, 'Administración · rol de turnos');
+    expect(rol.violations.filter((v) => v.impact === 'critical')).toEqual([]);
+  });
+
+  test('Agenda del médico (spec 013): sin errores críticos', async ({ page }) => {
+    await page.goto('/ingresar');
+    await page.getByLabel('Número de documento').fill('70000094');
+    await page.getByLabel('Contraseña', { exact: true }).fill('Hampi2026');
+    await page.getByRole('button', { name: 'Ingresar' }).click();
+    await page.getByRole('link', { name: /Mi agenda/ }).first().click();
+    await expect(page.getByRole('heading', { name: 'Mi rol del mes' })).toBeVisible();
+    const r = await auditar(page, 'Agenda del médico');
+    expect(r.violations.filter((v) => v.impact === 'critical')).toEqual([]);
   });
 
   test('Admisión (personal de salud, spec 007): sin errores críticos', async ({ page }) => {

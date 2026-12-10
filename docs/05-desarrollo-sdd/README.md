@@ -14,3 +14,5 @@ Las reglas del proceso están en la [constitución](00-constitucion.md). Cada fu
 | [008](specs/008-reprogramar-cita/spec.md) | Reprogramar cita a otro horario del mismo servicio, conservando el QR | HU15 | 4 (Sprint 2 del curso) | Implementada |
 | [009](specs/009-informes-personal/spec.md) | Informes de citas del servicio para el personal de salud (cifras, CSV, impresión) | HU16 | 5 | Implementada |
 | [010](specs/010-rol-administrador/spec.md) | Rol administrador: resumen, usuarios, personal por establecimiento, médicos y horarios | HU17 | 5 | Implementada |
+| [012](specs/012-turnos-medicos/spec.md) | Turnos de médicos: rol mensual, ausencias, bloqueos y cupos de ventanilla | HU17 | 6 | Implementada |
+| [013](specs/013-rol-medico/spec.md) | Rol médico: agenda del día y registro de la atención con historial | HU nueva | 6 | Implementada |

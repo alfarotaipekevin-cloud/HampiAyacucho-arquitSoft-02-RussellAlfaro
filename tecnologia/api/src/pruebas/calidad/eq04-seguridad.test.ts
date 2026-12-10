@@ -8,14 +8,15 @@ import { DATOS_MARIA, Entorno, SECRETO_PRUEBAS, entrar, levantarEntorno } from '
  * de error expone datos internos. Matriz: cada operación protegida x cada tipo de credencial.
  */
 
-type Credencial = 'SIN_TOKEN' | 'TOKEN_ALTERADO' | 'TOKEN_VENCIDO' | 'OTRA_FIRMA' | 'ALG_NONE' | 'PACIENTE' | 'PERSONAL_SALUD' | 'ESPECIALISTA_GERESA' | 'ADMINISTRADOR';
+type Credencial = 'SIN_TOKEN' | 'TOKEN_ALTERADO' | 'TOKEN_VENCIDO' | 'OTRA_FIRMA' | 'ALG_NONE' | 'PACIENTE' | 'PERSONAL_SALUD' | 'ESPECIALISTA_GERESA' | 'ADMINISTRADOR' | 'MEDICO';
 const INVALIDAS: Credencial[] = ['SIN_TOKEN', 'TOKEN_ALTERADO', 'TOKEN_VENCIDO', 'OTRA_FIRMA', 'ALG_NONE'];
-const ROLES = ['PACIENTE', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRADOR'] as const;
+const ROLES = ['PACIENTE', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRADOR', 'MEDICO'] as const;
 
 /** Quién puede usar cada operación (specs 004, 005 y 007: catálogo para paciente y personal; reserva solo paciente; admisión solo personal). */
 function rolesPermitidos(ruta: string): readonly string[] {
   if (ruta === '/identidad/yo' || ruta === '/portal/modulos') return ROLES;
-  if (ruta.includes('/admin/')) return ['ADMINISTRADOR']; // spec 010
+  if (ruta.includes('/admin/')) return ['ADMINISTRADOR']; // specs 010 y 012
+  if (ruta.startsWith('/citas/medico/')) return ['MEDICO']; // spec 013
   if (ruta.startsWith('/citas/admision')) return ['PERSONAL_SALUD']; // spec 007
   if (ruta.startsWith('/citas/especialidades') || ruta.startsWith('/citas/establecimientos') || ruta.startsWith('/citas/cupos')) return ['PACIENTE', 'PERSONAL_SALUD'];
   return ['PACIENTE'];
@@ -30,11 +31,12 @@ describe('EQ-04 · Seguridad: autenticación JWT y control de acceso por rol (RB
   const resultados: { credencial: Credencial; operacion: string; esperado: string; estado: number }[] = [];
 
   beforeAll(async () => {
-    e = await levantarEntorno();
+    e = await levantarEntorno({ medicos: true });
     tokens.PACIENTE = await entrar(e.url, DATOS_MARIA);
     tokens.PERSONAL_SALUD = await entrar(e.url, { dni: '70000099', contrasena: 'Hampi2026' });
     tokens.ESPECIALISTA_GERESA = await entrar(e.url, { dni: '70000098', contrasena: 'Hampi2026' });
     tokens.ADMINISTRADOR = await entrar(e.url, { dni: '70000097', contrasena: 'Hampi2026' });
+    tokens.MEDICO = await entrar(e.url, { dni: '70000094', contrasena: 'Hampi2026' });
     const p = tokens.PACIENTE;
     tokens.TOKEN_ALTERADO = p.slice(0, -2) + (p.endsWith('aa') ? 'bb' : 'aa');
     tokens.TOKEN_VENCIDO = jwt.sign({ dni: '70000001', nombre: 'María', rol: 'PACIENTE' }, SECRETO_PRUEBAS, { subject: 'x', expiresIn: -10 });

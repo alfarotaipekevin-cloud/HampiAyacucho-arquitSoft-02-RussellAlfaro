@@ -24,6 +24,8 @@ export interface Infraestructura {
   personal: DependenciasCitas['personal'];
   programaciones: DependenciasCitas['programaciones'];
   resumenAdmin: DependenciasCitas['resumenAdmin'];
+  turnos: DependenciasCitas['turnos'];
+  atenciones: DependenciasCitas['atenciones'];
   validadorIdentidad: ValidadorIdentidad;
   notificador: Notificador;
   qr: GeneradorQR;
@@ -67,6 +69,8 @@ export function crearApp(infra: Infraestructura, opciones: { origenesCors?: stri
     personal: infra.personal,
     programaciones: infra.programaciones,
     resumenAdmin: infra.resumenAdmin,
+    turnos: infra.turnos,
+    atenciones: infra.atenciones,
     identidad: infra.validadorIdentidad,
     notificador: infra.notificador,
     qr: infra.qr,
@@ -78,6 +82,7 @@ export function crearApp(infra: Infraestructura, opciones: { origenesCors?: stri
         const perfil = await identidad.consultarPerfil(id);
         return { nombreCompleto: perfil.nombreCompleto, celular: perfil.celular };
       },
+      buscarPorDni: (dni) => identidad.buscarPacientePorDni(dni),
     },
     autenticar: identidad.autenticarJwt,
     autorizarRol: identidad.autorizarRol,

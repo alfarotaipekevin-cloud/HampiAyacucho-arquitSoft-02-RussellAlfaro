@@ -1,4 +1,4 @@
-import { DatosInvalidosError, NoEncontradoError } from '../../../shared/dominio/errores';
+import { DatosInvalidosError, NoEncontradoError, ReglaNegocioError } from '../../../shared/dominio/errores';
 import { diaEnLima } from '../../../shared/dominio/fecha-lima';
 import { Reloj } from '../../../shared/dominio/reloj';
 import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos } from '../dominio/repositorios';
@@ -31,6 +31,9 @@ export class ReprogramarCitaUseCase {
     if (!cita || !cita.perteneceA(cmd.pacienteId)) throw new NoEncontradoError('CITA_NO_EXISTE', 'La cita no existe');
     const nuevoCupo = await this.cupos.buscarPorId(cmd.cupoId);
     if (!nuevoCupo) throw new NoEncontradoError('CUPO_NO_EXISTE', 'El cupo solicitado no existe');
+    if (nuevoCupo.canal !== 'WEB') {
+      throw new ReglaNegocioError('CUPO_DE_VENTANILLA', 'RT-10: este cupo se entrega en la ventanilla de admisión del establecimiento');
+    }
 
     // RN-02: si el nuevo horario es del mismo día, la cita que ya tiene ese día es esta misma.
     const nuevoDia = diaEnLima(nuevoCupo.fechaHora);
