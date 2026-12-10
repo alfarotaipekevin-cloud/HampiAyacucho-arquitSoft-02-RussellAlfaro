@@ -269,9 +269,11 @@ describe('Integración con PostgreSQL y simuladores', () => {
     expect((await llamar(url, 'PATCH', `/api/v1/citas/${cita.citaId}/cancelar`, {}, maria)).estado).toBe(200);
     const { rows: [cupo] } = await bd.query('SELECT estado FROM cupos WHERE id = $1', [cupoId]);
     expect(cupo.estado).toBe('ANULADO');
-    // La semilla periódica no revive los cupos anulados (los de horas ya pasadas de hoy no cuentan: nadie los puede reservar)
+    // La semilla periódica no revive los cupos anulados. Solo cuentan los futuros: si la prueba corre después
+    // de las 16:00 de Lima, los cupos de hoy ya pasaron (nunca se ofrecen) y RAD-09 no los toca.
     await sembrarPostgres(bd, new Date(), async () => 'x');
-    const { rows: [libres] } = await bd.query(`SELECT count(*)::int AS n FROM cupos WHERE programacion_id = $1 AND estado = 'DISPONIBLE' AND fecha_hora > now()`, [creada.cuerpo.id]);
+    const { rows: [libres] } = await bd.query(
+      `SELECT count(*)::int AS n FROM cupos WHERE programacion_id = $1 AND estado = 'DISPONIBLE' AND fecha_hora > now()`, [creada.cuerpo.id]);
     expect(libres.n).toBe(0);
   });
 
