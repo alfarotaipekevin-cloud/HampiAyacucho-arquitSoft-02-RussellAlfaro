@@ -8,7 +8,8 @@ import { sembrarPostgres } from '../../db/semilla';
 import { sembrarCitasDelDia } from '../../db/citas-demo';
 import { crearInfraestructuraPostgres } from '../../infraestructura';
 import { Cita } from '../../modules/citas/dominio/cita';
-import { CitasPostgresRepository, CuposPostgresRepository, PersonalPostgresRepository } from '../../modules/citas';
+import { AtencionesPostgresRepository, CitasPostgresRepository, CuposPostgresRepository, PersonalPostgresRepository } from '../../modules/citas';
+import { Atencion } from '../../modules/citas/dominio/atencion';
 import { diaEnLima } from '../../shared/dominio/fecha-lima';
 import { Dni } from '../../shared/dominio/dni';
 import { DATOS_JOSE, DATOS_MARIA, entrar, llamar } from '../ayudantes';
@@ -32,7 +33,7 @@ describe('Integración con PostgreSQL y simuladores', () => {
   beforeAll(async () => {
     bd = new Pool({ connectionString: env.DATABASE_URL });
     await migrar(bd);
-    await bd.query('TRUNCATE citas, codigos_recuperacion, usuarios');
+    await bd.query('TRUNCATE atenciones, citas, codigos_recuperacion, usuarios');
     // Sin citas, ningún cupo queda ocupado: así las ejecuciones anteriores no se acumulan.
     await bd.query(`UPDATE cupos SET estado = 'DISPONIBLE' WHERE estado = 'OCUPADO'`);
     infra = await crearInfraestructuraPostgres({
@@ -209,10 +210,15 @@ describe('Integración con PostgreSQL y simuladores', () => {
     // El mismo día a las 13:30, las citas de la mañana avanzan: hay más atendidas que a las 10:30
     await sembrarCitasDelDia(bd, new Date(`${dia}T13:30:00-05:00`), 'hash-de-prueba');
     const tarde = await citas.delDia('hra', 'ped', dia);
+    // Spec 013: si ese día la médica demo tiene turno de mañana, su agenda también tiene pacientes.
+    const deLaMedica = await citas.delMedico('med-rquispe', dia);
+    const { rows: [turnoDemo] } = await bd.query(`SELECT tipo FROM turnos WHERE medico_id = 'med-rquispe' AND dia = $1`, [dia]);
+    if (['M', 'T'].includes(turnoDemo?.tipo)) expect(deLaMedica.length).toBe(6);
     expect(tarde.filter((c) => c.estado === 'ATENDIDA').length).toBeGreaterThan(ped.filter((c) => c.estado === 'ATENDIDA').length);
 
     // Deja la base como estaba: libera los cupos y borra las citas de demostración
     await bd.query(`UPDATE cupos SET estado = 'DISPONIBLE' WHERE id IN (SELECT cupo_id FROM citas WHERE dia_lima = $1 AND dni_paciente LIKE '700001%')`, [dia]);
+    await bd.query(`DELETE FROM atenciones WHERE cita_id IN (SELECT id FROM citas WHERE dia_lima = $1 AND dni_paciente LIKE '700001%')`, [dia]);
     await bd.query(`DELETE FROM citas WHERE dia_lima = $1 AND dni_paciente LIKE '700001%'`, [dia]);
   });
 
@@ -263,9 +269,58 @@ describe('Integración con PostgreSQL y simuladores', () => {
     expect((await llamar(url, 'PATCH', `/api/v1/citas/${cita.citaId}/cancelar`, {}, maria)).estado).toBe(200);
     const { rows: [cupo] } = await bd.query('SELECT estado FROM cupos WHERE id = $1', [cupoId]);
     expect(cupo.estado).toBe('ANULADO');
-    // La semilla periódica no revive los cupos anulados
+    // La semilla periódica no revive los cupos anulados (los de horas ya pasadas de hoy no cuentan: nadie los puede reservar)
     await sembrarPostgres(bd, new Date(), async () => 'x');
-    const { rows: [libres] } = await bd.query(`SELECT count(*)::int AS n FROM cupos WHERE programacion_id = $1 AND estado = 'DISPONIBLE'`, [creada.cuerpo.id]);
+    const { rows: [libres] } = await bd.query(`SELECT count(*)::int AS n FROM cupos WHERE programacion_id = $1 AND estado = 'DISPONIBLE' AND fecha_hora > now()`, [creada.cuerpo.id]);
     expect(libres.n).toBe(0);
+  });
+
+  test('specs 012 y 013: rol de turnos, ausencia con cita por reprogramar y atención del médico en PostgreSQL', async () => {
+    const admin = await entrar(url, { dni: '70000097', contrasena: 'Hampi2026' });
+    const maria = await entrar(url, DATOS_MARIA);
+    await bd.query(`UPDATE citas SET estado = 'CANCELADA' WHERE dni_paciente = '70000001'`); // RN-10
+    // Un médico nuevo con turno de tarde mañana y pasado (días dentro de la ventana de 30).
+    const manana = diaEnLima(new Date(Date.now() + 86_400_000));
+    const pasado = diaEnLima(new Date(Date.now() + 2 * 86_400_000));
+    const medico = await llamar(url, 'POST', '/api/v1/citas/admin/medicos', {
+      cmp: String(100000 + Math.floor(Math.random() * 800000)), nombres: 'Dra. Integración Turnos', establecimientoId: 'csca', especialidadId: 'mg', consultorio: `Consultorio ${randomUUID().slice(0, 6)}`,
+    }, admin);
+    expect(medico.estado).toBe(201);
+    for (const dia of [manana, pasado]) {
+      const t = await llamar(url, 'PUT', `/api/v1/citas/admin/medicos/${medico.cuerpo.id}/turnos/${dia}`, { tipo: 'T' }, admin);
+      expect(t.cuerpo.cuposOfrecidos).toBe(18);
+    }
+    const cupoId = `md-${medico.cuerpo.id}-${manana.replaceAll('-', '')}-1300`;
+    const cita = (await llamar(url, 'POST', '/api/v1/citas', { cupoId }, maria)).cuerpo;
+    expect(cita.medico).toBe('Dra. Integración Turnos');
+
+    // RT-08 y RT-12: la ausencia anula los cupos libres, suspende el ocupado y deja la cita por reprogramar.
+    const aus = await llamar(url, 'POST', `/api/v1/citas/admin/medicos/${medico.cuerpo.id}/ausencias`, { tipo: 'LICENCIA', desde: manana, hasta: pasado }, admin);
+    expect(aus.cuerpo).toMatchObject({ citasAfectadas: 1, cuposAnulados: 35 });
+    const { rows: [cupo] } = await bd.query('SELECT estado, suspendido, canal FROM cupos WHERE id = $1', [cupoId]);
+    expect(cupo).toEqual({ estado: 'OCUPADO', suspendido: true, canal: 'WEB' });
+    expect((await llamar(url, 'GET', `/api/v1/citas/${cita.citaId}`, undefined, maria)).cuerpo.porReprogramar).toBe(true);
+    // Si la paciente cancela, el cupo suspendido queda ANULADO (no vuelve a ofrecerse).
+    await llamar(url, 'PATCH', `/api/v1/citas/${cita.citaId}/cancelar`, {}, maria);
+    expect((await bd.query('SELECT estado FROM cupos WHERE id = $1', [cupoId])).rows[0].estado).toBe('ANULADO');
+    // Anular la ausencia devuelve los cupos (también el de la cita cancelada).
+    const anulada = await llamar(url, 'POST', `/api/v1/citas/admin/ausencias/${aus.cuerpo.ausencia.id}/anular`, {}, admin);
+    expect(anulada.cuerpo.cuposOfrecidos).toBe(36);
+
+    // Spec 013: la atención y el estado ATENDIDA se guardan juntos.
+    const medicos = await bd.query(`SELECT id FROM medicos WHERE dni = '70000094'`);
+    expect(medicos.rowCount).toBe(1);
+    const repoCitas = new CitasPostgresRepository(bd);
+    const otra = (await llamar(url, 'POST', '/api/v1/citas', { cupoId: `md-${medico.cuerpo.id}-${pasado.replaceAll('-', '')}-1320` }, maria)).cuerpo;
+    expect((await repoCitas.delMedico(medico.cuerpo.id, pasado)).map((c) => c.id)).toEqual([otra.citaId]);
+    const citaOtra = (await repoCitas.buscarPorId(otra.citaId))!;
+    const repoAtenciones = new AtencionesPostgresRepository(bd);
+    const atencion = Atencion.registrar({
+      citaId: citaOtra.id, medicoId: medico.cuerpo.id, medico: 'Dra. Integración Turnos', pacienteId: citaOtra.pacienteId, especialidadId: 'mg',
+      establecimientoId: 'csca', fechaHora: citaOtra.cupo.fechaHora, registradaEn: new Date(),
+    }, { motivo: 'Control', diagnosticos: ['Z00.0'], indicaciones: 'Ninguna', signos: { pesoKg: 60, tallaCm: 155 } });
+    await repoAtenciones.registrar(atencion, citaOtra);
+    expect((await repoAtenciones.deCita(citaOtra.id))!.instantanea()).toMatchObject({ diagnosticos: [{ codigo: 'Z00.0' }], signos: { pesoKg: 60 } });
+    expect((await repoAtenciones.delPaciente(citaOtra.pacienteId, 5)).map((x) => x.citaId)).toEqual([citaOtra.id]);
   });
 });

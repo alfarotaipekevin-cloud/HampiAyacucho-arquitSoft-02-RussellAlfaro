@@ -1,0 +1,264 @@
+<section class="tarjeta barra-herramientas rol-herramientas">
+  <div class="campo-informe">
+    <label for="rol-est">Establecimiento</label>
+    <select id="rol-est" [ngModel]="establecimientoId()" (ngModelChange)="establecimientoId.set($event)">
+      @for (e of catalogo().establecimientos; track e.id) {
+        <option [value]="e.id">{{ e.nombreCorto }}</option>
+      }
+    </select>
+  </div>
+  <div class="campo-informe">
+    <label for="rol-esp">Servicio</label>
+    <select id="rol-esp" [ngModel]="especialidadId()" (ngModelChange)="especialidadId.set($event)">
+      @for (e of servicios(); track e.id) {
+        <option [value]="e.id">{{ e.nombre }}</option>
+      }
+    </select>
+  </div>
+  <div class="selector-mes" role="group" aria-label="Mes del rol">
+    <button type="button" class="boton secundario flecha-mes" (click)="cambiarMes(-1)" aria-label="Mes anterior">‹</button>
+    <span class="nombre-mes">{{ tituloMes() }}</span>
+    <button type="button" class="boton secundario flecha-mes" (click)="cambiarMes(1)" aria-label="Mes siguiente">›</button>
+  </div>
+  <div class="acciones-rol">
+    <button type="button" class="boton secundario" (click)="copiarMesAnterior()" [disabled]="cargando()" title="Llena los días vacíos con el turno del mismo día de la semana del mes anterior">⧉ Copiar mes anterior</button>
+    <button type="button" class="boton primario" (click)="abrirMedico(null)">＋ Nuevo médico</button>
+  </div>
+</section>
+
+@if (exito()) {
+  <p class="aviso exito" role="status">✅ {{ exito() }}</p>
+}
+@if (error() && !panel()) {
+  <p class="aviso error" role="alert">{{ error() }}</p>
+}
+@if (omitidos().length) {
+  <details class="tarjeta omitidos">
+    <summary>{{ omitidos().length }} días no se copiaron porque rompían una regla</summary>
+    <ul>
+      @for (o of omitidos(); track o.medico + o.dia) {
+        <li><b>{{ o.medico }}</b> · {{ diaLargo(o.dia) }}: {{ o.motivo }}</li>
+      }
+    </ul>
+  </details>
+}
+
+<section class="tarjeta pinceles" aria-label="Elige el turno y toca los días">
+  <div class="pinceles-texto">
+    <h2>Pinta el rol</h2>
+    <p class="suave">Elige un turno y toca los días de cada médico. Los cupos se crean solos y los pacientes afectados reciben un SMS.</p>
+  </div>
+  <div class="paleta" role="radiogroup" aria-label="Turno a pintar">
+    @for (t of definiciones()?.turnos ?? []; track t.tipo) {
+      <button type="button" role="radio" class="pincel" [attr.data-tipo]="t.tipo" [attr.aria-checked]="pincel() === t.tipo" (click)="pincel.set(t.tipo)">
+        <span class="muestra" [attr.data-tipo]="t.tipo" aria-hidden="true">{{ t.tipo }}</span>
+        <span class="pincel-texto">
+          <b>{{ t.nombre }}</b>
+          <span class="suave">@if (t.inicio) { {{ t.inicio }}–{{ t.fin }} · {{ t.horas }} h } @else { sin turno }</span>
+        </span>
+      </button>
+    }
+  </div>
+</section>
+
+<section class="cifras-admin cifras-rol" aria-label="Resumen del mes">
+  <div class="tarjeta cifra-informe"><span class="numero">{{ rol()?.medicos?.length ?? 0 }}</span><span class="etiqueta">Médicos en el servicio</span></div>
+  <div class="tarjeta cifra-informe exito"><span class="numero">{{ resumenMes().consulta }}</span><span class="etiqueta">Turnos de consulta</span></div>
+  <div class="tarjeta cifra-informe"><span class="numero">{{ resumenMes().guardias }}</span><span class="etiqueta">Guardias de 12 h</span></div>
+  <div class="tarjeta cifra-informe destacada"><span class="numero">{{ resumenMes().ausencias }}</span><span class="etiqueta">Días de ausencia</span></div>
+</section>
+
+<section class="tarjeta calendario-rol" [class.cargando-suave]="cargando()">
+  @if (rol(); as r) {
+    @if (!r.medicos.length) {
+      <p class="vacio-grande"><span class="emoji" aria-hidden="true">🩺</span><br />Este servicio todavía no tiene médicos en el rol.<br />
+        <button type="button" class="boton primario" (click)="abrirMedico(null)">Registrar el primero</button></p>
+    } @else {
+      <div #rolScroll class="rol-scroll" tabindex="0" aria-label="Calendario del rol: desliza a los lados para ver todo el mes">
+        <table class="rol-tabla">
+          <thead>
+            <tr>
+              <th scope="col" class="col-medico">Médico</th>
+              @for (d of r.dias; track d.dia) {
+                <th scope="col" class="col-dia" [class.domingo]="d.domingo" [class.hoy]="d.dia === r.hoy" [class.pasado]="d.pasado">
+                  <span class="dia-semana">{{ d.diaSemana }}</span><span class="dia-numero">{{ d.numero }}</span>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of r.medicos; track fila.medico.id) {
+              <tr [class.inactivo]="!fila.medico.activo">
+                <th scope="row" class="col-medico">
+                  <button type="button" class="medico-rol" (click)="abrirMedico(fila.medico)" [attr.aria-label]="'Ver ' + fila.medico.nombres + ', ausencias y bloqueos'">
+                    <span class="avatar-medico" aria-hidden="true">{{ iniciales(fila.medico.nombres) }}</span>
+                    <span class="datos-medico">
+                      <b>{{ fila.medico.nombres }}</b>
+                      <span class="suave">CMP {{ fila.medico.cmp }} · {{ fila.medico.consultorio }}</span>
+                      <span class="horas-medico" [class.cerca]="porcentajeHoras(fila.horas) >= 90">
+                        <span class="pista-horas" aria-hidden="true"><span class="relleno-horas" [style.width.%]="porcentajeHoras(fila.horas)"></span></span>
+                        {{ fila.horas }} / {{ definiciones()?.topeHorasMes ?? 150 }} h
+                      </span>
+                    </span>
+                  </button>
+                </th>
+                @for (d of r.dias; track d.dia) {
+                  <td [class.domingo]="d.domingo" [class.hoy]="d.dia === r.hoy">
+                    @let tipo = fila.turnos[d.dia] ?? 'L';
+                    @let ausencia = fila.ausente[d.dia];
+                    <button
+                      type="button"
+                      class="celda-turno"
+                      [attr.data-tipo]="ausencia ? 'AUS' : tipo"
+                      [class.vacia]="!fila.turnos[d.dia]"
+                      [class.ocupada]="ocupada() === fila.medico.id + '|' + d.dia"
+                      [disabled]="d.pasado || !fila.medico.activo"
+                      [attr.aria-label]="fila.medico.nombres + ', ' + diaLargo(d.dia) + ': ' + (ausencia ? nombresAusencia[ausencia] : (definicion(tipo)?.nombre ?? tipo))"
+                      (click)="pintar(fila, d)"
+                    >{{ ausencia ? cortosAusencia[ausencia] : fila.turnos[d.dia] ? tipo : '·' }}</button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <ul class="leyenda-rol">
+        @for (t of definiciones()?.turnos ?? []; track t.tipo) {
+          <li><span class="muestra" [attr.data-tipo]="t.tipo" aria-hidden="true">{{ t.tipo }}</span>{{ t.nombre }}</li>
+        }
+        <li><span class="muestra" data-tipo="AUS" aria-hidden="true">VAC</span>Ausencia</li>
+        <li class="canales-rol">De cada 10 cupos de consulta:
+          @for (c of definiciones()?.canales ?? []; track c.canal) {
+            <b>{{ c.porCada10 }}</b> {{ c.canal === 'WEB' ? 'por la web' : c.canal === 'ADMISION' ? 'en ventanilla' : 'para referencias' }}@if (!$last) {<span> · </span>}
+          }
+        </li>
+      </ul>
+    }
+  } @else if (cargando()) {
+    <p class="suave">Cargando el rol...</p>
+  }
+</section>
+
+<!-- ===== Panel del médico (RT-01, RT-08, RT-09) ===== -->
+@if (panel(); as p) {
+  <div class="fondo-panel" (click)="cerrarPanel()" aria-hidden="true"></div>
+  <aside class="panel-admin panel-medico" role="dialog" aria-modal="true" aria-labelledby="titulo-medico">
+    <header class="panel-cabecera">
+      <div>
+        <h2 id="titulo-medico">{{ p.medico ? p.medico.nombres : 'Nuevo médico' }}</h2>
+        <p class="suave">
+          @if (p.medico) { {{ p.medico.especialidad }} · {{ p.medico.establecimiento }} } @else { Se registra en el servicio elegido arriba. }
+        </p>
+      </div>
+      <button type="button" class="cerrar-panel" (click)="cerrarPanel()" aria-label="Cerrar panel">✕</button>
+    </header>
+    <div class="panel-cuerpo">
+      @if (errorPanel()) {
+        <p class="aviso error" role="alert">{{ errorPanel() }}</p>
+      }
+      <form (ngSubmit)="guardarMedico()" class="bloque-panel">
+        <h3>Datos del médico</h3>
+        <div class="campos-dos">
+          <div class="campo">
+            <label for="m-cmp">CMP</label>
+            <input id="m-cmp" name="cmp" type="text" inputmode="numeric" maxlength="6" placeholder="045821" required [(ngModel)]="medicoForm.cmp" />
+          </div>
+          <div class="campo">
+            <label for="m-dni">DNI de su cuenta <span class="suave">(opcional)</span></label>
+            <input id="m-dni" name="dni" type="text" inputmode="numeric" maxlength="8" [(ngModel)]="medicoForm.dni" />
+          </div>
+        </div>
+        <div class="campo">
+          <label for="m-nom">Nombre</label>
+          <input id="m-nom" name="nombres" type="text" placeholder="Dra. Rocío Quispe Huamán" required [(ngModel)]="medicoForm.nombres" />
+        </div>
+        <div class="campos-dos">
+          <div class="campo">
+            <label for="m-con">Consultorio</label>
+            <input id="m-con" name="consultorio" type="text" placeholder="Consultorio 11" required [(ngModel)]="medicoForm.consultorio" />
+          </div>
+          <div class="campo">
+            <label for="m-dur">Cada cita</label>
+            <select id="m-dur" name="duracionMin" [(ngModel)]="medicoForm.duracionMin">
+              @for (m of duraciones; track m) {
+                <option [ngValue]="m">{{ m }} min</option>
+              }
+            </select>
+          </div>
+        </div>
+        @if (p.medico) {
+          <label class="casilla"><input type="checkbox" name="activo" [(ngModel)]="medicoForm.activo" /> Activo (si lo desactivas, se cierran sus cupos libres)</label>
+        }
+        <p class="ayuda suave">El DNI vincula la cuenta con rol Médico, para que vea su agenda y registre la atención.</p>
+        <button type="submit" class="boton primario" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : p.medico ? 'Guardar cambios' : 'Registrar médico' }}</button>
+      </form>
+
+      @if (p.medico) {
+        <form (ngSubmit)="registrarAusencia()" class="bloque-panel">
+          <h3>🏖️ Vacaciones, licencias y capacitaciones</h3>
+          <p class="suave">Esos días no se ofrecen cupos; las citas ya tomadas pasan a "por reprogramar" y el paciente recibe un SMS.</p>
+          @for (a of filaDelPanel()?.ausencias ?? []; track a.id) {
+            <div class="item-panel">
+              <span><b>{{ nombresAusencia[a.tipo] }}</b> · {{ diaLargo(a.desde) }} al {{ diaLargo(a.hasta) }}@if (a.motivo) { · {{ a.motivo }} }</span>
+              <button type="button" class="texto peligro" (click)="anularAusencia(a.id)" [disabled]="guardando()">Anular</button>
+            </div>
+          }
+          <div class="campos-tres">
+            <div class="campo">
+              <label for="a-tipo">Tipo</label>
+              <select id="a-tipo" name="tipo" [(ngModel)]="ausenciaForm.tipo">
+                @for (t of definiciones()?.tiposAusencia ?? []; track t) {
+                  <option [value]="t">{{ nombresAusencia[t] }}</option>
+                }
+              </select>
+            </div>
+            <div class="campo">
+              <label for="a-desde">Desde</label>
+              <input id="a-desde" name="desde" type="date" required [(ngModel)]="ausenciaForm.desde" />
+            </div>
+            <div class="campo">
+              <label for="a-hasta">Hasta</label>
+              <input id="a-hasta" name="hasta" type="date" required [(ngModel)]="ausenciaForm.hasta" />
+            </div>
+          </div>
+          <div class="campo">
+            <label for="a-motivo">Motivo <span class="suave">(opcional)</span></label>
+            <input id="a-motivo" name="motivo" type="text" maxlength="120" placeholder="Vacaciones programadas" [(ngModel)]="ausenciaForm.motivo" />
+          </div>
+          <button type="submit" class="boton secundario" [disabled]="guardando()">Registrar ausencia</button>
+        </form>
+
+        <form (ngSubmit)="registrarBloqueo()" class="bloque-panel">
+          <h3>⏸️ Bloquear unas horas</h3>
+          <p class="suave">Para una junta médica, una reunión o un procedimiento. Solo en días con turno de consulta.</p>
+          @for (b of filaDelPanel()?.bloqueos ?? []; track b.id) {
+            <div class="item-panel">
+              <span><b>{{ diaLargo(b.dia) }}</b> · {{ b.horaInicio }}–{{ b.horaFin }} · {{ b.motivo }}</span>
+              <button type="button" class="texto peligro" (click)="anularBloqueo(b.id)" [disabled]="guardando()">Anular</button>
+            </div>
+          }
+          <div class="campos-tres">
+            <div class="campo">
+              <label for="b-dia">Día</label>
+              <input id="b-dia" name="dia" type="date" required [(ngModel)]="bloqueoForm.dia" />
+            </div>
+            <div class="campo">
+              <label for="b-ini">Desde</label>
+              <input id="b-ini" name="horaInicio" type="time" step="600" required [(ngModel)]="bloqueoForm.horaInicio" />
+            </div>
+            <div class="campo">
+              <label for="b-fin">Hasta</label>
+              <input id="b-fin" name="horaFin" type="time" step="600" required [(ngModel)]="bloqueoForm.horaFin" />
+            </div>
+          </div>
+          <div class="campo">
+            <label for="b-motivo">Motivo</label>
+            <input id="b-motivo" name="motivo" type="text" maxlength="120" placeholder="Junta médica" required [(ngModel)]="bloqueoForm.motivo" />
+          </div>
+          <button type="submit" class="boton secundario" [disabled]="guardando()">Bloquear horas</button>
+        </form>
+      }
+    </div>
+  </aside>
+}

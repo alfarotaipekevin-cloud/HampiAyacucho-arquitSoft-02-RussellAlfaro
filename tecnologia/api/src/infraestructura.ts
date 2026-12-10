@@ -1,12 +1,13 @@
 import { Pool } from 'pg';
 import { sembrarCitasDelDia } from './db/citas-demo';
-import { CONTRASENA_DEMO, ESPECIALIDADES, ESTABLECIMIENTOS, OFERTAS, PERSONAL_DEMO, PROGRAMACIONES_SEMILLA, USUARIOS_DEMO, generarCupos, sembrarPostgres } from './db/semilla';
+import { CONTRASENA_DEMO, ESPECIALIDADES, ESTABLECIMIENTOS, MEDICOS_SEMILLA, OFERTAS, PERSONAL_DEMO, PROGRAMACIONES_SEMILLA, USUARIOS_DEMO, generarCupos, sembrarPostgres, turnosSemilla } from './db/semilla';
 import { migrar } from './db/migrador';
 import { Infraestructura } from './app';
 import {
   CatalogoMemoriaRepository, CatalogoPostgresRepository, CitasMemoriaRepository, CitasPostgresRepository,
   CuposMemoriaRepository, CuposPostgresRepository, PersonalMemoriaRepository, PersonalPostgresRepository, PdfFichaAdapter,
   ProgramacionesMemoriaRepository, ProgramacionesPostgresRepository, ResumenAdminMemoria, ResumenAdminPostgres, PideValidadorAdapter, QrPngAdapter, SmsNotificadorAdapter,
+  AtencionesMemoriaRepository, AtencionesPostgresRepository, PlanificadorAgenda, TurnosMemoriaRepository, TurnosPostgresRepository,
 } from './modules/citas';
 import {
   CodigosMemoriaRepository, CodigosPostgresRepository, EmisorJwt, HasheadorBcrypt, RegistroCivilPideAdapter, SmsMensajeroAdapter, Usuario, UsuariosMemoriaRepository, UsuariosPostgresRepository,
@@ -14,7 +15,7 @@ import {
 import { Cache } from './shared/dominio/cache';
 import { Reloj, relojDelSistema } from './shared/dominio/reloj';
 import { CacheMemoria } from './shared/infraestructura/cache-memoria';
-import { CitasConInvalidacionRepository, CuposConCacheRepository, ProgramacionesConInvalidacionRepository } from './modules/citas/infraestructura/cache-cupos';
+import { CitasConInvalidacionRepository, CuposConCacheRepository, ProgramacionesConInvalidacionRepository, TurnosConInvalidacionRepository } from './modules/citas/infraestructura/cache-cupos';
 import { ClientePide, ConfiguracionPide } from './shared/infraestructura/cliente-pide';
 import { ClienteSms, ConfiguracionSms } from './shared/infraestructura/cliente-sms';
 
@@ -29,6 +30,8 @@ export interface ConfiguracionInfraestructura {
   cache?: Cache;
   /** CITAS_DEMO=true: reserva cada día citas ficticias para que la demo de admisión nunca esté vacía (solo PostgreSQL). */
   citasDemo?: boolean;
+  /** Spec 012: sembrar los médicos y el rol base en memoria (por defecto sí; las pruebas antiguas lo apagan). */
+  medicosSemilla?: boolean;
 }
 
 /** Puertos que no dependen de dónde se guardan los datos: PIDE, SMS, QR, PDF, JWT y bcrypt. */
@@ -62,14 +65,21 @@ export async function crearInfraestructuraMemoria(c: ConfiguracionInfraestructur
   const cupos = new CuposMemoriaRepository(generarCupos(comunes.reloj.ahora()));
   const citas = new CitasMemoriaRepository(cupos);
   const catalogo = new CatalogoMemoriaRepository(ESPECIALIDADES, ESTABLECIMIENTOS, OFERTAS);
+  // Spec 012: médicos y rol base de la semilla; sus cupos se materializan aquí mismo.
+  const turnos = new TurnosMemoriaRepository(cupos, citas,
+    c.medicosSemilla === false ? {} : { medicos: MEDICOS_SEMILLA, turnos: turnosSemilla(comunes.reloj.ahora()) });
+  await new PlanificadorAgenda(turnos, comunes.reloj).sincronizarTodos();
+  const cache = c.cache ?? new CacheMemoria();
   return {
     ...comunes,
+    turnos: new TurnosConInvalidacionRepository(turnos, cache),
+    atenciones: new AtencionesMemoriaRepository(citas),
     usuarios,
     codigos: new CodigosMemoriaRepository(),
     catalogo,
     personal: new PersonalMemoriaRepository(PERSONAL_DEMO),
     resumenAdmin: new ResumenAdminMemoria(cupos, citas),
-    ...conCache(cupos, citas, new ProgramacionesMemoriaRepository(PROGRAMACIONES_SEMILLA, cupos, citas, catalogo), c.cache ?? new CacheMemoria()),
+    ...conCache(cupos, citas, new ProgramacionesMemoriaRepository(PROGRAMACIONES_SEMILLA, cupos, citas, catalogo), cache),
   };
 }
 
@@ -77,6 +87,7 @@ export async function crearInfraestructuraMemoria(c: ConfiguracionInfraestructur
 export async function crearInfraestructuraPostgres(c: ConfiguracionInfraestructura, bd: Pool): Promise<Infraestructura> {
   const comunes = serviciosComunes(c);
   await migrar(bd);
+  c.cache ??= new CacheMemoria(); // una sola caché para todos los decoradores (ADR-004)
   const hashDemo = await comunes.hasheador.hashear(CONTRASENA_DEMO);
   await sembrarPostgres(bd, comunes.reloj.ahora(), async () => hashDemo);
   if (c.citasDemo) {
@@ -91,6 +102,8 @@ export async function crearInfraestructuraPostgres(c: ConfiguracionInfraestructu
   }
   return {
     ...comunes,
+    turnos: new TurnosConInvalidacionRepository(new TurnosPostgresRepository(bd), c.cache),
+    atenciones: new AtencionesPostgresRepository(bd),
     usuarios: new UsuariosPostgresRepository(bd),
     codigos: new CodigosPostgresRepository(bd),
     catalogo: new CatalogoPostgresRepository(bd),

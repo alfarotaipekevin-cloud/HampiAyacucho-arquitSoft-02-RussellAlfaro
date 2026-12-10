@@ -3,7 +3,9 @@ import { diaEnLima, inicioDelDiaEnLima, sumarDias } from '../../../shared/domini
 import { Cita } from '../dominio/cita';
 import { Cupo, DatosCupo } from '../dominio/cupo';
 import { DIAS_DE_CUPOS, Programacion } from '../dominio/programacion';
-import { RepositorioCitas, RepositorioCupos, RepositorioProgramaciones } from '../dominio/repositorios';
+import { RepositorioCitas, RepositorioCupos, RepositorioProgramaciones, RepositorioTurnos } from '../dominio/repositorios';
+import { Medico } from '../dominio/medico';
+import { Ausencia, Bloqueo, Turno } from '../dominio/turnos';
 
 /**
  * ADR-004 · Estrategia de caché para la consulta de disponibilidad (EQ-01).
@@ -106,6 +108,9 @@ export class CitasConInvalidacionRepository implements RepositorioCitas {
   delDia(establecimientoId: string, especialidadId: string, dia: string) {
     return this.interno.delDia(establecimientoId, especialidadId, dia);
   }
+  delMedico(medicoId: string, dia: string) {
+    return this.interno.delMedico(medicoId, dia);
+  }
 
   async guardarReserva(cita: Cita) {
     try {
@@ -165,5 +170,37 @@ export class ProgramacionesConInvalidacionRepository implements RepositorioProgr
       // Si Redis está caído, el TTL corto limita el tiempo que un dato puede quedar viejo.
     }
     return uso;
+  }
+}
+
+/**
+ * Spec 012 · RT-11: al cambiar el rol, una ausencia o un bloqueo se borran de la caché los días
+ * sincronizados de ese servicio (patrón Decorator, ADR-004). Lo demás pasa tal cual.
+ */
+export class TurnosConInvalidacionRepository implements RepositorioTurnos {
+  constructor(private readonly interno: RepositorioTurnos, private readonly cache: Cache) {}
+
+  medicos(filtro?: { establecimientoId?: string; especialidadId?: string }) { return this.interno.medicos(filtro); }
+  medico(id: string) { return this.interno.medico(id); }
+  medicoPorDni(dni: string) { return this.interno.medicoPorDni(dni); }
+  medicoPorCmp(cmp: string) { return this.interno.medicoPorCmp(cmp); }
+  guardarMedico(medico: Medico) { return this.interno.guardarMedico(medico); }
+  turnos(ids: string[], desde: string, hasta: string) { return this.interno.turnos(ids, desde, hasta); }
+  guardarTurnos(turnos: Turno[]) { return this.interno.guardarTurnos(turnos); }
+  ausencias(ids: string[]) { return this.interno.ausencias(ids); }
+  ausencia(id: string) { return this.interno.ausencia(id); }
+  guardarAusencia(a: Ausencia) { return this.interno.guardarAusencia(a); }
+  bloqueos(ids: string[], desde: string, hasta: string) { return this.interno.bloqueos(ids, desde, hasta); }
+  bloqueo(id: string) { return this.interno.bloqueo(id); }
+  guardarBloqueo(b: Bloqueo) { return this.interno.guardarBloqueo(b); }
+
+  async sincronizarCupos(medico: Medico, dias: string[], deseados: DatosCupo[], ahora: Date) {
+    const r = await this.interno.sincronizarCupos(medico, dias, deseados, ahora);
+    try {
+      if (dias.length) await this.cache.borrar(...dias.map((dia) => claveCuposDelDia(medico.especialidadId, medico.establecimientoId, dia)));
+    } catch {
+      // Si Redis está caído, el TTL corto limita el tiempo que un dato puede quedar viejo.
+    }
+    return r;
   }
 }

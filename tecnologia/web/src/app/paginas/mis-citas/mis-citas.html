@@ -44,6 +44,9 @@
           <span class="insignia" [class.gris]="c.estado !== 'RESERVADA'" [class.roja]="c.estado === 'CANCELADA'">{{
             estados[c.estado] ?? c.estado
           }}</span>
+          @if (c.porReprogramar && c.estado === 'RESERVADA') {
+            <span class="insignia alerta-reprogramar">📣 Por reprogramar</span>
+          }
           <h2>{{ c.especialidad }}</h2>
           <p class="suave">{{ c.establecimiento }}<br />{{ fechaHoraLarga(c.fechaHora) }} · {{ c.codigo }}</p>
         </div>

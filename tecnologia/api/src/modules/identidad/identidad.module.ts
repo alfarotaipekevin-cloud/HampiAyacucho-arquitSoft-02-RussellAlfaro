@@ -59,6 +59,13 @@ export function crearModuloIdentidad(d: DependenciasIdentidad) {
     autorizarRol,
     /** Lo que otros módulos pueden pedir a Identidad sin leer sus tablas (constitución, P3). */
     consultarPerfil: (usuarioId: string) => consultarPerfil.ejecutar(usuarioId),
+    /** Spec 012 · RT-15: cuenta de PACIENTE por DNI, para que la ventanilla le dé un cupo. */
+    buscarPacientePorDni: async (dni: string) => {
+      const u = await d.usuarios.buscarPorDni(dni);
+      if (!u || u.rol !== 'PACIENTE') return null;
+      const perfil = await consultarPerfil.ejecutar(u.id);
+      return { id: u.id, nombreCompleto: perfil.nombreCompleto };
+    },
   };
 }
 

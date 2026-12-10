@@ -6,6 +6,7 @@ import { Cita } from '../dominio/cita';
 import { Cupo, EstadoCupo } from '../dominio/cupo';
 import { EstadoCita, EstadoNotificacion } from '../dominio/estado-cita';
 import { DIAS_DE_CUPOS, DatosProgramacion, Programacion } from '../dominio/programacion';
+import type { CanalCupo } from '../dominio/turnos';
 import {
   RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal, RepositorioProgramaciones, RepositorioResumenAdmin, UsoProgramacion,
 } from '../dominio/repositorios';
@@ -58,15 +59,18 @@ export class CatalogoPostgresRepository implements RepositorioCatalogo {
 }
 
 /** Spec 010 · RAD-09: un cupo que se libera queda ANULADO si su programación está desactivada. */
-const LIBERAR_CUPO = `CASE WHEN $2 = 'DISPONIBLE' AND EXISTS (
-    SELECT 1 FROM programaciones p WHERE p.id = cupos.programacion_id AND NOT p.activa) THEN 'ANULADO' ELSE $2 END`;
+const LIBERAR_CUPO = `CASE WHEN $2 = 'DISPONIBLE' AND (cupos.suspendido OR EXISTS (
+    SELECT 1 FROM programaciones p WHERE p.id = cupos.programacion_id AND NOT p.activa)) THEN 'ANULADO' ELSE $2 END`;
+// Spec 012 · RT-12: también queda ANULADO el cupo suspendido (su médico ya no atiende a esa hora).
 
 const COLUMNAS_CUPO = `c.id, c.establecimiento_id AS "establecimientoId", c.especialidad_id AS "especialidadId",
-  c.consultorio, c.medico, c.fecha_hora AS "fechaHora", c.duracion_min AS "duracionMin", c.estado`;
+  c.consultorio, c.medico, c.fecha_hora AS "fechaHora", c.duracion_min AS "duracionMin", c.estado,
+  c.medico_id AS "medicoId", c.canal, c.suspendido`;
 
 interface FilaCupo {
   id: string; establecimientoId: string; especialidadId: string; consultorio: string; medico: string;
   fechaHora: Date; duracionMin: number; estado: EstadoCupo;
+  medicoId: string | null; canal: CanalCupo; suspendido: boolean;
 }
 
 export class CuposPostgresRepository implements RepositorioCupos {
@@ -92,20 +96,22 @@ export class CuposPostgresRepository implements RepositorioCupos {
 interface FilaCita extends FilaCupo {
   cita_id: string; codigo: string; paciente_id: string; dni_paciente: string;
   cita_estado: EstadoCita; notificacion: EstadoNotificacion; creada_en: Date; llegada_en: Date | null; reprogramaciones: number;
+  por_reprogramar: boolean;
 }
 
 const SELECT_CITA = `SELECT ci.id AS cita_id, ci.codigo, ci.paciente_id, ci.dni_paciente, ci.estado AS cita_estado,
-  ci.notificacion, ci.creada_en, ci.llegada_en, ci.reprogramaciones, ${COLUMNAS_CUPO}
+  ci.notificacion, ci.creada_en, ci.llegada_en, ci.reprogramaciones, ci.por_reprogramar, ${COLUMNAS_CUPO}
   FROM citas ci JOIN cupos c ON c.id = ci.cupo_id`;
 
 const aCita = (f: FilaCita) =>
   Cita.restaurar({
     id: f.cita_id, codigo: f.codigo, pacienteId: f.paciente_id, dniPaciente: f.dni_paciente,
     estado: f.cita_estado, notificacion: f.notificacion, creadaEn: f.creada_en, llegadaEn: f.llegada_en,
-    reprogramaciones: f.reprogramaciones,
+    reprogramaciones: f.reprogramaciones, porReprogramar: f.por_reprogramar,
     cupo: new Cupo({
       id: f.id, establecimientoId: f.establecimientoId, especialidadId: f.especialidadId, consultorio: f.consultorio,
       medico: f.medico, fechaHora: f.fechaHora, duracionMin: f.duracionMin, estado: f.estado,
+      medicoId: f.medicoId, canal: f.canal, suspendido: f.suspendido,
     }),
   });
 
@@ -168,7 +174,7 @@ export class CitasPostgresRepository implements RepositorioCitas {
       await cliente.query('UPDATE citas SET estado = $2, notificacion = $3, llegada_en = $4 WHERE id = $1',
         [cita.id, cita.estado, cita.notificacion, cita.llegadaEn]);
       // Spec 010 · RAD-09: si el horario del médico se desactivó, el cupo que se libera queda ANULADO.
-      await cliente.query(`UPDATE cupos SET estado = ${LIBERAR_CUPO} WHERE id = $1`, [cita.cupo.id, cita.cupo.estaDisponible() ? 'DISPONIBLE' : 'OCUPADO']);
+      await cliente.query(`UPDATE cupos SET estado = ${LIBERAR_CUPO} WHERE id = $1`, [cita.cupo.id, cita.cupo.instantanea().estado]);
       await cliente.query('COMMIT');
     } catch (e) {
       await cliente.query('ROLLBACK');
@@ -195,7 +201,7 @@ export class CitasPostgresRepository implements RepositorioCitas {
       }
       const movida = await cliente.query(
         `UPDATE citas SET cupo_id = $2, dia_lima = (($3::timestamptz) AT TIME ZONE 'America/Lima')::date,
-           reprogramaciones = $4, notificacion = $5
+           reprogramaciones = $4, notificacion = $5, por_reprogramar = false
          WHERE id = $1 AND cupo_id = $6 AND estado = 'RESERVADA' AND llegada_en IS NULL AND reprogramaciones = $4 - 1`,
         [cita.id, cita.cupo.id, cita.cupo.fechaHora, cita.reprogramaciones, cita.notificacion, cupoAnteriorId],
       );
@@ -235,6 +241,16 @@ export class CitasPostgresRepository implements RepositorioCitas {
     const { rows } = await this.bd.query<FilaCita>(
       `${SELECT_CITA} WHERE ci.dia_lima = $1 AND ci.especialidad_id = $2 AND c.establecimiento_id = $3 ORDER BY c.fecha_hora`,
       [dia, especialidadId, establecimientoId],
+    );
+    return rows.map(aCita);
+  }
+
+  /** Spec 013 · usa el índice cupos_medico. */
+  async delMedico(medicoId: string, dia: string) {
+    const inicio = inicioDelDiaEnLima(dia);
+    const { rows } = await this.bd.query<FilaCita>(
+      `${SELECT_CITA} WHERE c.medico_id = $1 AND c.fecha_hora >= $2 AND c.fecha_hora < $3 ORDER BY c.fecha_hora`,
+      [medicoId, inicio, sumarDias(inicio, 1)],
     );
     return rows.map(aCita);
   }

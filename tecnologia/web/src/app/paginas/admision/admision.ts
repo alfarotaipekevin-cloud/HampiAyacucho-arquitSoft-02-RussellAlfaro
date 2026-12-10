@@ -2,6 +2,7 @@ import { Component, ElementRef, OnDestroy, computed, inject, signal, viewChild }
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BarraPortal } from '../../componentes/barra-portal';
+import { CupoVentanilla } from '../../componentes/cupo-ventanilla';
 import { LectorQr } from '../../componentes/lector-qr';
 import { AdmisionService } from '../../nucleo/admision.service';
 import { mensajeDeError } from '../../nucleo/api';
@@ -20,7 +21,7 @@ const guardarServicio = (id: string | null) => { try { id ? localStorage.setItem
  */
 @Component({
   selector: 'app-admision',
-  imports: [BarraPortal, FormsModule, LectorQr, RouterLink],
+  imports: [BarraPortal, CupoVentanilla, FormsModule, LectorQr, RouterLink],
   templateUrl: './admision.html',
 })
 export class Admision implements OnDestroy {
@@ -130,6 +131,11 @@ export class Admision implements OnDestroy {
     this.dia.set(d.hoy ? '' : d.fecha);
     this.filtro.set('TODAS');
     await this.cargarAgenda();
+  }
+
+  /** Spec 012: tras dar un cupo de ventanilla, la agenda muestra al nuevo paciente. */
+  protected refrescar(): void {
+    void this.cargarAgenda(false);
   }
 
   protected esElegido(d: DiaAgenda): boolean {

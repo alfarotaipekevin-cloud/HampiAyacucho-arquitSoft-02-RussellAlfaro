@@ -47,6 +47,13 @@ export class PideFalsa {
 export class NotificadorFalso {
   caido = false;
   avisos: AvisoCita[] = [];
+  /** Spec 012: avisos de citas por reprogramar. */
+  porReprogramar: AvisoCita[] = [];
+  async citaPorReprogramar(aviso: AvisoCita) {
+    if (this.caido) return false;
+    this.porReprogramar.push(aviso);
+    return true;
+  }
   async citaReservada(aviso: AvisoCita) {
     if (this.caido) return false;
     this.avisos.push(aviso);
@@ -75,8 +82,11 @@ export interface Entorno {
 
 export const SECRETO_PRUEBAS = 'secreto-de-pruebas-con-mas-de-32-caracteres';
 
-/** Levanta la API completa en memoria, con la PIDE y el SMS falsos, en un puerto libre. */
-export async function levantarEntorno(): Promise<Entorno> {
+/**
+ * Levanta la API completa en memoria, con la PIDE y el SMS falsos, en un puerto libre.
+ * medicos: true siembra los médicos y el rol de turnos de la spec 012 (las pruebas anteriores no los esperan).
+ */
+export async function levantarEntorno(opciones: { medicos?: boolean } = {}): Promise<Entorno> {
   const reloj = new RelojFijo();
   const pide = new PideFalsa();
   const sms = new NotificadorFalso();
@@ -87,6 +97,7 @@ export async function levantarEntorno(): Promise<Entorno> {
     sms: { url: 'http://no-se-usa', apiKey: '' },
     reloj,
     costoBcrypt: 4,
+    medicosSemilla: opciones.medicos ?? false,
   });
   infra.registroCivil = pide;
   infra.validadorIdentidad = pide;

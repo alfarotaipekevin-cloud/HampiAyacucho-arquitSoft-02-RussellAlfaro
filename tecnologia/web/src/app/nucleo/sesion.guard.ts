@@ -21,6 +21,13 @@ export const personalGuard: CanActivateFn = () => {
   return sesion.usuario()?.rol === 'PERSONAL_SALUD' ? true : inject(Router).createUrlTree(['/portal']);
 };
 
+/** Spec 013: la agenda del médico es solo para el rol MEDICO. */
+export const medicoGuard: CanActivateFn = () => {
+  const sesion = inject(SesionService);
+  if (!sesion.haySesion()) return inject(Router).createUrlTree(['/ingresar']);
+  return sesion.usuario()?.rol === 'MEDICO' ? true : inject(Router).createUrlTree(['/portal']);
+};
+
 /** Spec 010: el panel de administración es solo para el rol ADMINISTRADOR. */
 export const administradorGuard: CanActivateFn = () => {
   const sesion = inject(SesionService);

@@ -4,7 +4,7 @@ import { BarraPortal } from '../../componentes/barra-portal';
 import { mensajeDeError } from '../../nucleo/api';
 import { CitasService } from '../../nucleo/citas.service';
 import { esFutura, fechaHoraLarga } from '../../nucleo/formato';
-import { Ficha as FichaCita } from '../../nucleo/modelos';
+import { AtencionRegistrada, Ficha as FichaCita } from '../../nucleo/modelos';
 import { ESTADOS_CITA, TEXTOS } from '../../nucleo/textos';
 import { Reprogramar } from './reprogramar';
 
@@ -43,6 +43,20 @@ export class Ficha {
     } else {
       this.cargar();
     }
+  }
+
+  /** Spec 013 · RM-10: signos vitales que el médico registró, en texto corto. */
+  protected signosDe(a: Pick<AtencionRegistrada, 'signos' | 'imc'>): { nombre: string; valor: string }[] {
+    const s = a.signos;
+    const l: { nombre: string; valor: string }[] = [];
+    if (s.presionSistolica && s.presionDiastolica) l.push({ nombre: 'Presión', valor: `${s.presionSistolica}/${s.presionDiastolica}` });
+    if (s.frecuenciaCardiaca) l.push({ nombre: 'Pulso', valor: `${s.frecuenciaCardiaca} lpm` });
+    if (s.temperatura) l.push({ nombre: 'Temperatura', valor: `${s.temperatura} °C` });
+    if (s.saturacion) l.push({ nombre: 'Saturación', valor: `${s.saturacion} %` });
+    if (s.pesoKg) l.push({ nombre: 'Peso', valor: `${s.pesoKg} kg` });
+    if (s.tallaCm) l.push({ nombre: 'Talla', valor: `${s.tallaCm} cm` });
+    if (a.imc) l.push({ nombre: 'IMC', valor: String(a.imc) });
+    return l;
   }
 
   protected get sePuedeCancelar(): boolean {

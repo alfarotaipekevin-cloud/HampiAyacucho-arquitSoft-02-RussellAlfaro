@@ -6,6 +6,7 @@ import { Cita } from '../dominio/cita';
 import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos } from '../dominio/repositorios';
 import { DirectorioPacientes, Notificador, ValidadorIdentidad } from '../dominio/servicios-externos';
 import { ConstructorFicha, FichaCita } from './ficha-cita';
+import { CanalCupo } from '../dominio/turnos';
 
 export interface ReservarCitaCommand {
   pacienteId: string;
@@ -26,7 +27,8 @@ export class ReservarCitaUseCase {
     private readonly reloj: Reloj,
   ) {}
 
-  async ejecutar(cmd: ReservarCitaCommand): Promise<FichaCita> {
+  /** Spec 012 · RT-10: el paciente solo reserva cupos WEB; la ventanilla de admisión puede dar cualquiera. */
+  async ejecutar(cmd: ReservarCitaCommand, canales: CanalCupo[] = ['WEB']): Promise<FichaCita> {
     if (typeof cmd.cupoId !== 'string' || cmd.cupoId === '') throw new DatosInvalidosError('cupoId es obligatorio');
     const dni = new Dni(cmd.dni);
 
@@ -37,6 +39,9 @@ export class ReservarCitaUseCase {
 
     const cupo = await this.cupos.buscarPorId(cmd.cupoId);
     if (!cupo) throw new NoEncontradoError('CUPO_NO_EXISTE', 'El cupo solicitado no existe');
+    if (!canales.includes(cupo.canal)) {
+      throw new ReglaNegocioError('CUPO_DE_VENTANILLA', 'RT-10: este cupo se entrega en la ventanilla de admisión del establecimiento');
+    }
 
     const ahora = this.reloj.ahora();
     const [duplicada, reservadas] = await Promise.all([
