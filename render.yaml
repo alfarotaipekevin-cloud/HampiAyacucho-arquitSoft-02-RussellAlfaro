@@ -90,4 +90,4 @@ services:
       - key: DATABASE_URL_LECTURA
         sync: false # opcional (ADR-007): URL de una réplica de lectura de Neon
       - key: CORS_ORIGEN
-        sync: false # URL de Vercel del frontend (Sprint 3), separadas por comas
+        sync: false # orígenes de la web separados por comas: dominio propio (www y raíz) y la URL de Vercel
