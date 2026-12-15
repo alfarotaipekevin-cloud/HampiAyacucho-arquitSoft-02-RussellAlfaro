@@ -1,13 +1,15 @@
 # 03 · Dominio propio con Cloudflare (DNS y CDN)
 
-> Pendiente: se completa cuando el dominio esté comprado (ADR-010). Cloudflare **necesita un dominio propio**;
-> no funciona con `vercel.app` ni `onrender.com`.
+> **Dominio: `hampiayacucho.app`** (Name.com, GitHub Student Developer Pack, gratis el primer año; 15/12/2026).
+> DNS en Cloudflare (plan Free, nameservers `molly` y `pranab.ns.cloudflare.com`).
+> Web: https://www.hampiayacucho.app (la raíz redirige con 308 a `www`) · API: https://api.hampiayacucho.app/salud
 
 ## Diseño
 
 | Nombre | Tipo | Destino | Proxy de Cloudflare |
 | :--- | :--- | :--- | :--- |
-| `@` (raíz) y `www` | CNAME | `cname.vercel-dns.com` | Activado (naranja) |
+| `@` (raíz) | A | `76.76.21.21` (Vercel) | Activado (naranja) |
+| `www` | CNAME | `cname.vercel-dns.com` | Activado (naranja) |
 | `api` | CNAME | `hampi-api.onrender.com` | Activado (naranja) |
 
 ## Pasos

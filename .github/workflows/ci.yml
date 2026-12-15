@@ -133,10 +133,10 @@ jobs:
     concurrency: { group: produccion, cancel-in-progress: false }
     environment:
       name: produccion
-      url: ${{ vars.URL_WEB || 'https://hampi-ayacucho-arquit-soft-02-russe.vercel.app' }}
+      url: ${{ vars.URL_WEB || 'https://www.hampiayacucho.app' }}
     env:
-      URL_API: ${{ vars.URL_API || 'https://hampi-api.onrender.com' }}
-      URL_WEB: ${{ vars.URL_WEB || 'https://hampi-ayacucho-arquit-soft-02-russe.vercel.app' }}
+      URL_API: ${{ vars.URL_API || 'https://api.hampiayacucho.app' }}
+      URL_WEB: ${{ vars.URL_WEB || 'https://www.hampiayacucho.app' }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
