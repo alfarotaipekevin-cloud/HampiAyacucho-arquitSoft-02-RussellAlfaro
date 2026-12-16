@@ -19,6 +19,8 @@ export interface FichaCita {
   especialidadId: string;
   establecimientoId: string;
   reprogramacionesRestantes: number;
+  /** Spec 012 · RT-12: el médico ya no atiende en este horario; el paciente debe elegir otro. */
+  porReprogramar: boolean;
 }
 
 /** Puerto para descargar la ficha como documento (RF03). */
@@ -52,7 +54,8 @@ export class ConstructorFicha {
       notificacion: cita.notificacion,
       especialidadId: cita.cupo.especialidadId,
       establecimientoId: cita.cupo.establecimientoId,
-      reprogramacionesRestantes: cita.reprogramacionesRestantes,
+      reprogramacionesRestantes: cita.porReprogramar ? Math.max(1, cita.reprogramacionesRestantes) : cita.reprogramacionesRestantes,
+      porReprogramar: cita.porReprogramar,
     };
   }
 }

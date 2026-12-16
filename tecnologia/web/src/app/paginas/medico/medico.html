@@ -1,0 +1,237 @@
+<app-barra-portal />
+
+<section class="cabecera-pagina cabecera-medico">
+  <div class="interior con-accion">
+    <div class="quien-medico">
+      @if (agenda(); as a) {
+        <span class="avatar-doctor" aria-hidden="true">{{ iniciales(a.medico.nombres) }}</span>
+        <div>
+          <h1>{{ a.medico.nombres }}</h1>
+          <p>{{ a.medico.especialidad }} · {{ a.medico.establecimiento }} · CMP {{ a.medico.cmp }}</p>
+        </div>
+      } @else {
+        <div><h1>Mi agenda</h1><p>Tus pacientes del día y su atención</p></div>
+      }
+    </div>
+    @if (agenda(); as a) {
+      <div class="consultorio-chip"><span aria-hidden="true">🚪</span> {{ a.medico.consultorio }} · {{ a.medico.duracionMin }} min por cita</div>
+    }
+  </div>
+</section>
+
+<main class="contenido pagina-flotante agenda-medico">
+  @if (error()) {
+    <p class="aviso error" role="alert">{{ error() }}</p>
+  }
+  @if (aviso()) {
+    <p class="aviso exito" role="status">✅ {{ aviso() }}</p>
+  }
+
+  <div class="tarjeta selector-dias">
+    <div class="tira-dias" role="group" aria-label="Día de la agenda">
+      @for (d of dias; track d) {
+        <button type="button" class="chip-dia" [attr.aria-pressed]="dia() === d" [attr.aria-label]="diaLargo(d)" (click)="elegirDia(d)">
+          <span class="rotulo">{{ rotuloDia(d) }}</span>
+          <span class="semana">{{ partesDelDia(d).semana }}</span>
+          <span class="numero">{{ partesDelDia(d).dia }}</span>
+          <span class="cuenta">{{ partesDelDia(d).mes }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="rejilla-medico">
+    <section class="columna-agenda" aria-label="Pacientes del día">
+      @if (agenda(); as a) {
+        <article class="tarjeta turno-hoy" [attr.data-tipo]="a.ausencia ? 'AUS' : a.turno?.tipo ?? 'L'">
+          <span class="icono-turno" aria-hidden="true">{{ a.ausencia ? '🏖️' : a.turno?.tipo === 'GN' ? '🌙' : a.turno?.tipo === 'GD' ? '🚑' : a.turno?.tipo === 'T' ? '🌇' : a.turno?.tipo === 'M' ? '🌅' : '☕' }}</span>
+          <div>
+            <p class="fecha-capital suave">{{ diaLargo(a.fecha) }}</p>
+            @if (a.ausencia) {
+              <h2>{{ nombresAusencia[a.ausencia.tipo] }}</h2>
+              <p class="suave">Del {{ diaLargo(a.ausencia.desde) }} al {{ diaLargo(a.ausencia.hasta) }}. No tienes consulta.</p>
+            } @else if (a.turno && a.turno.consulta) {
+              <h2>Turno {{ a.turno.nombre.toLowerCase() }} · {{ a.turno.inicio }} a {{ a.turno.fin }}</h2>
+              <p class="suave">Consulta externa en {{ a.medico.consultorio }}.</p>
+            } @else if (a.turno && a.turno.tipo !== 'L') {
+              <h2>{{ a.turno.nombre }} · {{ a.turno.inicio }} a {{ a.turno.fin }}</h2>
+              <p class="suave">Emergencia y hospitalización: sin consultorio ese día.</p>
+            } @else {
+              <h2>Día libre</h2>
+              <p class="suave">No tienes turno programado.</p>
+            }
+            @for (b of a.bloqueos; track b.horaInicio) {
+              <p class="bloqueo-chip">⏸️ {{ b.horaInicio }}–{{ b.horaFin }} · {{ b.motivo }}</p>
+            }
+          </div>
+        </article>
+
+        <div class="tarjeta cifras-admision">
+          <div class="cifra-caja"><span class="numero">{{ a.resumen.citas }}</span><span class="etiqueta">Citas</span></div>
+          <div class="cifra-caja espera"><span class="numero">{{ a.resumen.enEspera }}</span><span class="etiqueta">En sala de espera</span></div>
+          <div class="cifra-caja"><span class="numero">{{ a.resumen.atendidas }}</span><span class="etiqueta">Atendidos</span></div>
+          <div class="cifra-caja"><span class="numero">{{ a.resumen.noAsistieron }}</span><span class="etiqueta">No llegaron</span></div>
+        </div>
+
+        <div class="tarjeta lista-agenda">
+          <div class="lista-cabecera"><h2>{{ a.hoy ? 'Mis pacientes de hoy' : 'Pacientes del ' + diaLargo(a.fecha) }}</h2></div>
+          @if (!a.citas.length) {
+            <p class="vacio-grande"><span class="emoji" aria-hidden="true">🗓️</span><br />No tienes pacientes citados este día.</p>
+          }
+          <ul class="filas-agenda">
+            @for (c of a.citas; track c.citaId) {
+              <li [class]="'fila-agenda fila-medico ' + c.estadoAgenda.toLowerCase()">
+                <span class="hora-agenda">{{ hora(c.fechaHora) }}</span>
+                <div class="datos-agenda">
+                  <strong>{{ c.paciente }}</strong>
+                  <span class="suave">DNI {{ c.dni }} · {{ c.codigo }}@if (c.canal !== 'WEB') { · {{ c.canal === 'ADMISION' ? 'ventanilla' : 'referencia' }} }</span>
+                  @if (c.llegadaEn) {
+                    <span class="suave">Llegó a las {{ hora(c.llegadaEn) }}</span>
+                  }
+                </div>
+                <span class="insignia estado-medico" [attr.data-estado]="c.estadoAgenda">{{ c.porReprogramar ? 'Por reprogramar' : estados[c.estadoAgenda] }}</span>
+                <div class="accion-agenda">
+                  @if (c.estadoAgenda === 'EN_ESPERA') {
+                    <button type="button" class="primario" [disabled]="ocupado() === c.citaId" (click)="abrirAtencion(c)">🩺 Atender</button>
+                  } @else if (c.estadoAgenda === 'ATENDIDA') {
+                    <button type="button" class="secundario" [disabled]="ocupado() === c.citaId" (click)="abrirAtencion(c)">Ver atención</button>
+                  } @else if (c.estadoAgenda === 'NO_LLEGO') {
+                    <button type="button" class="secundario" [disabled]="ocupado() === c.citaId" (click)="noAsistio(c)">No se presentó</button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
+      } @else if (cargando()) {
+        <p class="tarjeta suave">Cargando tu agenda...</p>
+      }
+    </section>
+
+    <aside class="tarjeta mi-rol" aria-label="Mi rol del mes">
+      <h2>Mi rol del mes</h2>
+      @if (rol(); as r) {
+        <p class="suave">{{ r.horas }} horas programadas</p>
+        <div class="mini-mes">
+          @for (s of semana; track $index) {
+            <span class="cab-mini">{{ s }}</span>
+          }
+          @for (c of celdasRol(); track $index) {
+            @if (c) {
+              <span class="dia-mini" [attr.data-tipo]="c.ausencia ? 'AUS' : c.turno ?? 'L'" [class.hoy]="c.dia === hoy"
+                [title]="diaLargo(c.dia) + ': ' + (c.ausencia ? nombresAusencia[c.ausencia] : nombresTurno[c.turno ?? 'L'])">
+                <b>{{ +c.dia.slice(8) }}</b><small>{{ c.ausencia ? 'VAC' : c.turno && c.turno !== 'L' ? c.turno : '' }}</small>
+              </span>
+            } @else {
+              <span></span>
+            }
+          }
+        </div>
+        <ul class="leyenda-mini">
+          <li><span data-tipo="M"></span>Mañana</li>
+          <li><span data-tipo="T"></span>Tarde</li>
+          <li><span data-tipo="GD"></span>Guardia día</li>
+          <li><span data-tipo="GN"></span>Guardia noche</li>
+          <li><span data-tipo="AUS"></span>Ausencia</li>
+        </ul>
+      } @else {
+        <p class="suave">Cargando...</p>
+      }
+    </aside>
+  </div>
+</main>
+
+<!-- ===== Registro de la atención (RM-05 a RM-09) ===== -->
+@if (ficha(); as f) {
+  <div class="fondo-panel" (click)="cerrarAtencion()" aria-hidden="true"></div>
+  <aside class="panel-admin panel-atencion" role="dialog" aria-modal="true" aria-labelledby="titulo-atencion">
+    <header class="panel-cabecera">
+      <div>
+        <h2 id="titulo-atencion">{{ f.cita.paciente }}</h2>
+        <p class="suave">DNI {{ f.cita.dni }} · {{ hora(f.cita.fechaHora) }} · {{ f.cita.codigo }}</p>
+      </div>
+      <button type="button" class="cerrar-panel" (click)="cerrarAtencion()" aria-label="Cerrar">✕</button>
+    </header>
+    <form class="panel-cuerpo" (ngSubmit)="guardarAtencion()">
+      @if (errorFicha()) {
+        <p class="aviso error" role="alert">{{ errorFicha() }}</p>
+      }
+      <div class="bloque-panel">
+        <h3>💓 Signos vitales <span class="suave">(los que tomaste)</span></h3>
+        <div class="rejilla-signos">
+          @for (s of camposSignos; track s.clave) {
+            <label class="signo">
+              <span>{{ s.nombre }}</span>
+              <span class="con-unidad">
+                <input type="number" [name]="s.clave" [step]="s.paso" inputmode="decimal" [(ngModel)]="signos[s.clave]" />
+                <small>{{ s.unidad }}</small>
+              </span>
+            </label>
+          }
+          <div class="signo imc"><span>IMC</span><b>{{ calcularImc() ?? '—' }}</b></div>
+        </div>
+      </div>
+
+      <div class="bloque-panel">
+        <div class="campo">
+          <label for="at-motivo">Motivo de consulta</label>
+          <textarea id="at-motivo" name="motivo" rows="2" maxlength="300" required placeholder="Tos y fiebre desde hace 3 días" [(ngModel)]="motivo"></textarea>
+        </div>
+      </div>
+
+      <div class="bloque-panel">
+        <h3>🔎 Diagnóstico CIE-10 <span class="suave">(1 a 3)</span></h3>
+        <div class="elegidos">
+          @for (d of elegidos(); track d.codigo; let i = $index) {
+            <span class="dx-chip" [class.principal]="i === 0">
+              <b>{{ d.codigo }}</b> {{ d.descripcion }}
+              <button type="button" (click)="quitarDiagnostico(d.codigo)" [attr.aria-label]="'Quitar ' + d.codigo">✕</button>
+            </span>
+          }
+        </div>
+        @if (elegidos().length < 3) {
+          <input type="search" name="busqueda" class="buscar-dx" placeholder="Busca por código o nombre: J00, diabetes..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" aria-label="Buscar diagnóstico CIE-10" />
+          <div class="sugerencias">
+            @for (d of sugerencias(); track d.codigo) {
+              <button type="button" class="sugerencia" (click)="elegirDiagnostico(d)"><b>{{ d.codigo }}</b> {{ d.descripcion }}</button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="bloque-panel">
+        <div class="campo">
+          <label for="at-ind">Indicaciones para el paciente</label>
+          <textarea id="at-ind" name="indicaciones" rows="4" maxlength="1000" required placeholder="Paracetamol 500 mg cada 8 horas por 3 días. Abundantes líquidos." [(ngModel)]="indicaciones"></textarea>
+          <small class="suave">El paciente las verá en la ficha de su cita.</small>
+        </div>
+        <div class="campo">
+          <label for="at-control">Próximo control</label>
+          <select id="at-control" name="control" [(ngModel)]="proximoControl">
+            <option [ngValue]="null">Sin control</option>
+            @for (d of controles; track d) {
+              <option [ngValue]="d">En {{ d }} días</option>
+            }
+          </select>
+        </div>
+        <button type="submit" class="boton primario" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : f.atencion ? 'Guardar corrección' : 'Guardar atención' }}</button>
+      </div>
+
+      <div class="bloque-panel">
+        <h3>📋 Atenciones anteriores</h3>
+        @if (!f.historial.length) {
+          <p class="suave">Es su primera atención registrada en Hampi.</p>
+        }
+        @for (h of f.historial; track h.citaId) {
+          <details class="previa">
+            <summary><b>{{ diaLargo(h.fechaHora.slice(0, 10)) }}</b> · {{ h.especialidad }} · {{ h.diagnosticos[0]?.codigo }}</summary>
+            <p><b>Motivo:</b> {{ h.motivo }}</p>
+            <p><b>Diagnóstico:</b> @for (d of h.diagnosticos; track d.codigo) { {{ d.codigo }} {{ d.descripcion }}@if (!$last) {; } }</p>
+            <p><b>Indicaciones:</b> {{ h.indicaciones }}</p>
+            <p class="suave">{{ h.medico }} · {{ h.establecimiento }}</p>
+          </details>
+        }
+      </div>
+    </form>
+  </aside>
+}

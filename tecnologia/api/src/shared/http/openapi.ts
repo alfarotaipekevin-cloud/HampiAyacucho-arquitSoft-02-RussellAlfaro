@@ -39,6 +39,8 @@ export const documentoOpenApi = {
     { name: 'Citas', description: 'Reserva, ficha, cancelación y mis citas (spec 005)' },
     { name: 'Administración', description: 'Usuarios, personal por establecimiento, médicos y horarios (spec 010). Rol ADMINISTRADOR.' },
     { name: 'Admisión', description: 'Recepción: agenda del día por servicio, lectura del QR y registro de llegada (spec 007). Rol PERSONAL_SALUD.' },
+    { name: 'Turnos de médicos', description: 'Médicos, rol de turnos mensual, ausencias, bloqueos y tipos de cupo (spec 012). Rol ADMINISTRADOR; cupos de ventanilla: PERSONAL_SALUD.' },
+    { name: 'Médico', description: 'Mi agenda, registro de la atención (CIE-10) e historial del paciente (spec 013). Rol MEDICO.' },
   ],
   components: {
     securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
@@ -56,7 +58,7 @@ export const documentoOpenApi = {
         },
       },
       Dni: { type: 'string', pattern: '^\\d{8}$', example: '70000001' },
-      Rol: { type: 'string', enum: ['PACIENTE', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRADOR'] },
+      Rol: { type: 'string', enum: ['PACIENTE', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRADOR', 'MEDICO'] },
       Sesion: {
         type: 'object',
         properties: {
@@ -168,6 +170,41 @@ export const documentoOpenApi = {
           dias: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 7 } },
           horaInicio: { type: 'string', pattern: '^\\d{2}:\\d{2}$' }, horaFin: { type: 'string', pattern: '^\\d{2}:\\d{2}$' },
           duracionMin: { type: 'integer', minimum: 10, maximum: 60 }, activa: { type: 'boolean' },
+        },
+      },
+      Medico: {
+        type: 'object',
+        description: 'Spec 012 · RT-01: médico con su colegiatura (CMP) y el servicio donde pasa consulta',
+        properties: {
+          id: { type: 'string', example: 'med-rquispe' }, cmp: { type: 'string', example: '045821' }, nombres: { type: 'string', example: 'Dra. Rocío Quispe Huamán' },
+          dni: { type: 'string', nullable: true, description: 'DNI de su cuenta MEDICO (spec 013)' },
+          establecimientoId: { type: 'string', example: 'hra' }, especialidadId: { type: 'string', example: 'mg' },
+          consultorio: { type: 'string', example: 'Consultorio 11' }, duracionMin: { type: 'integer', minimum: 10, maximum: 60, example: 20 }, activo: { type: 'boolean' },
+        },
+      },
+      Sincronizacion: {
+        type: 'object',
+        description: 'Spec 012 · RT-11 y RT-12: qué pasó con los cupos y las citas al guardar el cambio',
+        properties: {
+          cuposOfrecidos: { type: 'integer' }, cuposAnulados: { type: 'integer' }, citasAfectadas: { type: 'integer', description: 'Quedaron por reprogramar' },
+          citasRestablecidas: { type: 'integer' }, avisosEnviados: { type: 'integer', description: 'SMS enviados a los pacientes afectados' },
+        },
+      },
+      Atencion: {
+        type: 'object',
+        description: 'Spec 013 · RM-06 y RM-07: lo que el médico registra al atender',
+        required: ['motivo', 'diagnosticos', 'indicaciones'],
+        properties: {
+          motivo: { type: 'string', maxLength: 300 }, indicaciones: { type: 'string', maxLength: 1000 },
+          diagnosticos: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string', example: 'J02.9' }, description: 'Códigos del catálogo CIE-10' },
+          signos: {
+            type: 'object',
+            properties: {
+              presionSistolica: { type: 'number' }, presionDiastolica: { type: 'number' }, frecuenciaCardiaca: { type: 'number' },
+              temperatura: { type: 'number' }, saturacion: { type: 'number' }, pesoKg: { type: 'number' }, tallaCm: { type: 'number' },
+            },
+          },
+          proximoControlDias: { type: 'integer', minimum: 1, maximum: 180, nullable: true },
         },
       },
       Modulo: {
@@ -600,6 +637,141 @@ export const documentoOpenApi = {
           200: { description: 'Horario actualizado', content: json(ref('Programacion')) },
           400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'PROGRAMACION_NO_EXISTE'),
         },
+      },
+    },
+
+    // ===== Spec 012 · Turnos de médicos =====
+    '/citas/admin/turnos/definiciones': {
+      get: {
+        tags: ['Turnos de médicos'], summary: 'Tipos de turno (M, T, GD, GN, L), tipos de ausencia, canales de cupo y tope de horas', security: conToken,
+        responses: { 200: { description: 'Definiciones', content: json({ type: 'object' }) }, 401: r401, 403: r403 },
+      },
+    },
+    '/citas/admin/medicos': {
+      get: {
+        tags: ['Turnos de médicos'], summary: 'Médicos de la red, por establecimiento y servicio (RT-01)', security: conToken,
+        parameters: [query('establecimientoId', 'Establecimiento', false, 'hra'), query('especialidadId', 'Servicio', false, 'mg')],
+        responses: { 200: { description: 'Médicos', content: json({ type: 'array', items: ref('Medico') }) }, 401: r401, 403: r403 },
+      },
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Registrar un médico con su CMP (RT-01)', security: conToken,
+        requestBody: { required: true, content: json(ref('Medico'), { cmp: '061001', nombres: 'Dra. Ana Prado', dni: null, establecimientoId: 'hra', especialidadId: 'mg', consultorio: 'Consultorio 14', duracionMin: 20 }) },
+        responses: {
+          201: { description: 'Médico creado', content: json(ref('Medico')) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403,
+          404: error('No existe', 'ESTABLECIMIENTO_NO_EXISTE', 'SERVICIO_NO_EXISTE'), 409: error('Repetido', 'CMP_EXISTENTE', 'DNI_MEDICO_EXISTENTE'),
+        },
+      },
+    },
+    '/citas/admin/medicos/{medicoId}': {
+      patch: {
+        tags: ['Turnos de médicos'], summary: 'Cambiar CMP, nombre, DNI de su cuenta, consultorio, duración o activarlo/desactivarlo (rehace sus cupos)', security: conToken,
+        parameters: [{ name: 'medicoId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: json({ type: 'object' }, { consultorio: 'Consultorio 15' }) },
+        responses: { 200: { description: 'Médico y resultado de la sincronización', content: json(ref('Sincronizacion')) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'MEDICO_NO_EXISTE') },
+      },
+    },
+    '/citas/admin/rol': {
+      get: {
+        tags: ['Turnos de médicos'], summary: 'Rol del mes de un servicio: un renglón por médico, una columna por día (RT-13)', security: conToken,
+        parameters: [query('establecimientoId', 'Establecimiento', true, 'hra'), query('especialidadId', 'Servicio', true, 'mg'), query('mes', 'AAAA-MM', false, '2026-12')],
+        responses: { 200: { description: 'Rol mensual', content: json({ type: 'object' }) }, 400: error('Falta el servicio', 'DATOS_INVALIDOS'), 401: r401, 403: r403 },
+      },
+    },
+    '/citas/admin/rol/copiar': {
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Copiar el rol del mes anterior a los días vacíos (RT-14)', security: conToken,
+        requestBody: { required: true, content: json({ type: 'object', properties: { establecimientoId: { type: 'string' }, especialidadId: { type: 'string' }, mes: { type: 'string' } } }, { establecimientoId: 'hra', especialidadId: 'mg', mes: '2027-01' }) },
+        responses: { 200: { description: 'Días copiados y omitidos (con su motivo)', content: json({ type: 'object' }) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403 },
+      },
+    },
+    '/citas/admin/medicos/{medicoId}/turnos/{dia}': {
+      put: {
+        tags: ['Turnos de médicos'], summary: 'Asignar el turno de un día (RT-02 a RT-07) y rehacer sus cupos (RT-11)', security: conToken,
+        parameters: [{ name: 'medicoId', in: 'path', required: true, schema: { type: 'string' } }, { name: 'dia', in: 'path', required: true, schema: { type: 'string', format: 'date' } }],
+        requestBody: { required: true, content: json({ type: 'object', properties: { tipo: { type: 'string', enum: ['M', 'T', 'GD', 'GN', 'L'] } } }, { tipo: 'T' }) },
+        responses: {
+          200: { description: 'Turno guardado', content: json(ref('Sincronizacion')) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS', 'TURNO_INVALIDO'), 401: r401, 403: r403,
+          404: error('No existe', 'MEDICO_NO_EXISTE'),
+          409: error('Regla del rol', 'DIA_PASADO', 'MEDICO_INACTIVO', 'MEDICO_AUSENTE', 'CONSULTORIO_OCUPADO', 'TOPE_HORAS', 'DESCANSO_POST_GUARDIA'),
+        },
+      },
+    },
+    '/citas/admin/medicos/{medicoId}/ausencias': {
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Registrar vacaciones, licencia o capacitación (RT-08); las citas afectadas quedan por reprogramar con SMS (RT-12)', security: conToken,
+        parameters: [{ name: 'medicoId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: json({ type: 'object', properties: { tipo: { type: 'string', enum: ['VACACIONES', 'LICENCIA', 'CAPACITACION', 'OTRO'] }, desde: { type: 'string', format: 'date' }, hasta: { type: 'string', format: 'date' }, motivo: { type: 'string' } } }, { tipo: 'VACACIONES', desde: '2026-12-21', hasta: '2026-12-31', motivo: 'Vacaciones' }) },
+        responses: { 201: { description: 'Ausencia registrada', content: json(ref('Sincronizacion')) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'MEDICO_NO_EXISTE'), 409: error('Se cruza con otra', 'AUSENCIA_SUPERPUESTA', 'DIA_PASADO') },
+      },
+    },
+    '/citas/admin/ausencias/{ausenciaId}/anular': {
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Anular una ausencia: vuelven los cupos y se restablecen las citas (RT-08)', security: conToken,
+        parameters: [{ name: 'ausenciaId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Ausencia anulada', content: json(ref('Sincronizacion')) }, 401: r401, 403: r403, 404: error('No existe', 'AUSENCIA_NO_EXISTE') },
+      },
+    },
+    '/citas/admin/medicos/{medicoId}/bloqueos': {
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Bloquear unas horas de un día con turno de consulta (RT-09)', security: conToken,
+        parameters: [{ name: 'medicoId', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: json({ type: 'object', properties: { dia: { type: 'string', format: 'date' }, horaInicio: { type: 'string' }, horaFin: { type: 'string' }, motivo: { type: 'string' } } }, { dia: '2026-12-15', horaInicio: '10:00', horaFin: '11:00', motivo: 'Junta médica' }) },
+        responses: { 201: { description: 'Bloqueo registrado', content: json(ref('Sincronizacion')) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'MEDICO_NO_EXISTE'), 409: error('Sin turno', 'SIN_TURNO_DE_CONSULTA', 'DIA_PASADO') },
+      },
+    },
+    '/citas/admin/bloqueos/{bloqueoId}/anular': {
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Anular un bloqueo de agenda', security: conToken,
+        parameters: [{ name: 'bloqueoId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Bloqueo anulado', content: json(ref('Sincronizacion')) }, 401: r401, 403: r403, 404: error('No existe', 'BLOQUEO_NO_EXISTE') },
+      },
+    },
+    '/citas/admision/presencial': {
+      get: {
+        tags: ['Turnos de médicos'], summary: 'Cupos libres de un día del servicio, con su canal (WEB, ADMISION, REFERENCIA) (RT-10, RT-15)', security: conToken,
+        parameters: [query('especialidadId', 'Servicio', true, 'mg'), query('fecha', 'AAAA-MM-DD (por defecto hoy)', false)],
+        responses: { 200: { description: 'Cupos por canal', content: json({ type: 'object' }) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS', 'FECHA_FUERA_DE_RANGO'), 401: r401, 403: r403 },
+      },
+      post: {
+        tags: ['Turnos de médicos'], summary: 'Dar un cupo en ventanilla a un paciente con cuenta (RT-15)', security: conToken,
+        requestBody: { required: true, content: json({ type: 'object', properties: { dni: ref('Dni'), cupoId: { type: 'string' } } }, { dni: '70000001', cupoId: 'md-med-rquispe-20261215-0740' }) },
+        responses: { 201: { description: 'Cita reservada', content: json(ref('Ficha')) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403, 404: error('No existe', 'CUPO_NO_EXISTE', 'PACIENTE_SIN_CUENTA'), 409: error('Regla de reserva', 'CUPO_NO_DISPONIBLE', 'CITA_DUPLICADA', 'LIMITE_CITAS') },
+      },
+    },
+
+    // ===== Spec 013 · Rol MÉDICO =====
+    '/citas/medico/agenda': {
+      get: {
+        tags: ['Médico'], summary: 'Mi agenda de un día: turno, ausencia, bloqueos, resumen y pacientes por hora (RM-03)', security: conToken,
+        parameters: [query('fecha', 'AAAA-MM-DD (por defecto hoy; de 7 días atrás a 30 adelante)', false)],
+        responses: { 200: { description: 'Agenda', content: json({ type: 'object' }) }, 400: error('Fecha inválida', 'DATOS_INVALIDOS', 'FECHA_FUERA_DE_RANGO'), 401: r401, 403: error('Cuenta sin médico', 'SIN_MEDICO', 'ROL_NO_AUTORIZADO') },
+      },
+    },
+    '/citas/medico/rol': {
+      get: {
+        tags: ['Médico'], summary: 'Mi rol de turnos del mes (RM-05)', security: conToken,
+        parameters: [query('mes', 'AAAA-MM', false, '2026-12')],
+        responses: { 200: { description: 'Rol', content: json({ type: 'object' }) }, 401: r401, 403: r403 },
+      },
+    },
+    '/citas/medico/citas/{citaId}/atencion': {
+      get: {
+        tags: ['Médico'], summary: 'Ficha de atención: cita, atención registrada, historial del paciente y catálogo CIE-10 (RM-09)', security: conToken, parameters: [citaIdParam],
+        responses: { 200: { description: 'Ficha de atención', content: json({ type: 'object' }) }, 401: r401, 403: r403, 404: error('No existe o es de otro médico', 'CITA_NO_EXISTE') },
+      },
+      put: {
+        tags: ['Médico'], summary: 'Registrar (o corregir el mismo día) la atención: signos, motivo, CIE-10, indicaciones (RM-06 a RM-08)', security: conToken, parameters: [citaIdParam],
+        requestBody: { required: true, content: json(ref('Atencion'), { motivo: 'Fiebre y dolor de garganta', diagnosticos: ['J02.9'], indicaciones: 'Paracetamol 500 mg cada 8 h por 3 días', signos: { presionSistolica: 110, presionDiastolica: 70, temperatura: 38.2 }, proximoControlDias: 7 }) },
+        responses: {
+          200: { description: 'Atención registrada; la cita queda ATENDIDA', content: json({ type: 'object' }) }, 400: error('Datos inválidos', 'DATOS_INVALIDOS'), 401: r401, 403: r403,
+          404: error('No existe', 'CITA_NO_EXISTE'), 409: error('No se puede registrar', 'SIN_LLEGADA', 'CITA_FUTURA', 'ATENCION_CERRADA', 'CITA_NO_RESERVADA'),
+        },
+      },
+    },
+    '/citas/medico/citas/{citaId}/no-asistio': {
+      post: {
+        tags: ['Médico'], summary: 'Marcar que el paciente no se presentó, pasada la tolerancia (RM-04)', security: conToken, parameters: [citaIdParam],
+        responses: { 200: { description: 'Cita NO_ASISTIO', content: json({ type: 'object' }) }, 401: r401, 403: r403, 404: error('No existe', 'CITA_NO_EXISTE'), 409: error('Aún no', 'AUN_EN_TOLERANCIA', 'LLEGADA_YA_REGISTRADA') },
       },
     },
   },

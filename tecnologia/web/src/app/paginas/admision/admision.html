@@ -48,6 +48,7 @@
     </section>
   } @else {
     <div class="admision-rejilla">
+      <div class="columna-lector">
       <section class="tarjeta lector" [attr.aria-label]="t.lector">
         <h2>{{ t.lector }}</h2>
         <p class="suave">{{ t.lectorAyuda }}</p>
@@ -101,6 +102,8 @@
           </article>
         }
       </section>
+      <app-cupo-ventanilla [servicioId]="servicio()!.id" [fecha]="dia()" (asignado)="refrescar()" />
+      </div>
 
       <section class="agenda" [attr.aria-label]="t.agendaHoy">
         @if (dias().length) {

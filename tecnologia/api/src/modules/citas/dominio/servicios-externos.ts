@@ -20,11 +20,15 @@ export interface AvisoCita {
 /** Puerto hacia el servicio de mensajería. Devuelve false si no se pudo enviar (RN-13). */
 export interface Notificador {
   citaReservada(aviso: AvisoCita): Promise<boolean>;
+  /** Spec 012 · RT-12: el médico ya no atiende a esa hora; el paciente debe elegir otro horario. */
+  citaPorReprogramar(aviso: AvisoCita): Promise<boolean>;
 }
 
 /** Datos del paciente que Citas pide al módulo Identidad (sin leer sus tablas, P3). */
 export interface DirectorioPacientes {
   obtener(pacienteId: string): Promise<{ nombreCompleto: string; celular: string }>;
+  /** Spec 012 · RT-15: cuenta de PACIENTE con ese DNI (para dar un cupo en ventanilla), o null. */
+  buscarPorDni(dni: string): Promise<{ id: string; nombreCompleto: string } | null>;
 }
 
 export interface GeneradorQR {

@@ -3,6 +3,8 @@ import { Pool } from 'pg';
 import { diaEnLima } from '../shared/dominio/fecha-lima';
 import type { Cache } from '../shared/dominio/cache';
 import { claveCuposDelDia } from '../modules/citas/infraestructura/cache-cupos';
+import { Medico } from '../modules/citas/dominio/medico';
+import { planificarCupos, TipoTurno } from '../modules/citas/dominio/turnos';
 import { OFERTAS } from './semilla';
 
 /**
@@ -29,6 +31,24 @@ export const PACIENTES_DEMO = [
   { dni: '70000110', nombres: 'Elena', apellidoPaterno: 'Bautista', apellidoMaterno: 'Ore' },
   { dni: '70000111', nombres: 'Raúl', apellidoPaterno: 'Tenorio', apellidoMaterno: 'Medina' },
   { dni: '70000112', nombres: 'Silvia', apellidoPaterno: 'Lapa', apellidoMaterno: 'Curo' },
+  // Spec 013: pacientes de la agenda de la médica demo (Dra. Rocío Quispe, Medicina general del H. Regional).
+  { dni: '70000113', nombres: 'Teodoro', apellidoPaterno: 'Mancilla', apellidoMaterno: 'Gálvez' },
+  { dni: '70000114', nombres: 'Norma', apellidoPaterno: 'Chuchón', apellidoMaterno: 'Ramos' },
+  { dni: '70000115', nombres: 'Julián', apellidoPaterno: 'Allcca', apellidoMaterno: 'Pillaca' },
+  { dni: '70000116', nombres: 'Gloria', apellidoPaterno: 'Tucno', apellidoMaterno: 'Ayme' },
+  { dni: '70000117', nombres: 'Wilber', apellidoPaterno: 'Ccorahua', apellidoMaterno: 'Soto' },
+  { dni: '70000118', nombres: 'Delia', apellidoPaterno: 'Huancahuari', apellidoMaterno: 'Mitma' },
+];
+
+/** Spec 013: médico demo y posiciones (de sus cupos del día) que se reservan para su agenda. */
+const MEDICO_DEMO = 'med-rquispe';
+const POSICIONES_MEDICO = [1, 3, 4, 7, 10, 13];
+const PRIMER_PACIENTE_MEDICO = 12;
+/** Atenciones de ejemplo para las citas de demostración que ya se atendieron. */
+const ATENCIONES_DEMO = [
+  { motivo: 'Tos y dolor de garganta desde hace 3 días', diagnosticos: [{ codigo: 'J06.9', descripcion: 'Infección aguda de las vías respiratorias superiores' }], indicaciones: 'Paracetamol 500 mg cada 8 horas por 3 días. Abundantes líquidos. Volver si hay fiebre alta o dificultad para respirar.', signos: { presionSistolica: 115, presionDiastolica: 75, temperatura: 37.8, frecuenciaCardiaca: 84, saturacion: 96, pesoKg: 68, tallaCm: 165 }, control: null },
+  { motivo: 'Control de presión arterial', diagnosticos: [{ codigo: 'I10', descripcion: 'Hipertensión esencial (primaria)' }], indicaciones: 'Continuar enalapril 10 mg cada 12 horas. Dieta baja en sal. Caminar 30 minutos al día.', signos: { presionSistolica: 142, presionDiastolica: 90, temperatura: 36.5, frecuenciaCardiaca: 78, saturacion: 97, pesoKg: 81, tallaCm: 162 }, control: 30 },
+  { motivo: 'Dolor en la boca del estómago después de comer', diagnosticos: [{ codigo: 'K29.7', descripcion: 'Gastritis' }], indicaciones: 'Omeprazol 20 mg en ayunas por 14 días. Evitar ají, café y comidas muy grasosas.', signos: { presionSistolica: 118, presionDiastolica: 72, temperatura: 36.6, frecuenciaCardiaca: 72, saturacion: 98, pesoKg: 59, tallaCm: 154 }, control: 14 },
 ];
 
 /** Horarios del día que se reservan por servicio (índices de los 15 cupos de 08:00 a 12:40). */
@@ -112,6 +132,70 @@ export async function sembrarCitasDelDia(bd: Pool, ahora: Date, hashContrasena: 
         }
       }
       if (cache) await cache.borrar(claveCuposDelDia(oferta.especialidadId, oferta.establecimientoId, dia)).catch(() => undefined);
+    }
+
+    // Spec 013: agenda de la médica demo (si hoy tiene turno de consulta y sigue vinculada a su cuenta).
+    // El planificador solo crea cupos futuros; si la API arrancó a media tarde, se completan las horas ya pasadas
+    // de hoy para que la demo muestre pacientes atendidos (son cupos vencidos: nadie puede reservarlos, RN-09).
+    const { rows: [fila] } = await cliente.query(
+      `SELECT m.*, t.tipo FROM medicos m JOIN turnos t ON t.medico_id = m.id AND t.dia = $2
+       WHERE m.id = $1 AND m.activo AND NOT EXISTS (
+         SELECT 1 FROM ausencias a WHERE a.medico_id = m.id AND NOT a.anulada AND $2::date BETWEEN a.desde AND a.hasta)`,
+      [MEDICO_DEMO, dia]);
+    if (fila) {
+      const medico = Medico.restaurar({
+        id: fila.id, cmp: fila.cmp, nombres: fila.nombres, dni: fila.dni ? String(fila.dni).trim() : null,
+        establecimientoId: fila.establecimiento_id, especialidadId: fila.especialidad_id,
+        consultorio: fila.consultorio, duracionMin: fila.duracion_min, activo: fila.activo,
+      });
+      for (const c of planificarCupos(medico, dia, fila.tipo as TipoTurno, [], []).filter((x) => x.fechaHora <= ahora)) {
+        await cliente.query(
+          `INSERT INTO cupos (id, establecimiento_id, especialidad_id, consultorio, medico, fecha_hora, duracion_min, estado, medico_id, canal)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 'DISPONIBLE', $8, $9) ON CONFLICT (id) DO NOTHING`,
+          [c.id, c.establecimientoId, c.especialidadId, c.consultorio, c.medico, c.fechaHora, c.duracionMin, medico.id, c.canal ?? 'WEB']);
+      }
+    }
+    const { rows: cuposMedico } = await cliente.query<{ id: string; fecha_hora: Date; estado: string; medico: string; especialidad_id: string; establecimiento_id: string }>(
+      `SELECT c.id, c.fecha_hora, c.estado, c.medico, c.especialidad_id, c.establecimiento_id FROM cupos c
+       WHERE c.medico_id = $1 AND (c.fecha_hora AT TIME ZONE 'America/Lima')::date = $2 ORDER BY c.fecha_hora`,
+      [MEDICO_DEMO, dia]);
+    for (const [k, i] of POSICIONES_MEDICO.entries()) {
+      const cupo = cuposMedico[i];
+      if (!cupo) continue;
+      const n = PRIMER_PACIENTE_MEDICO + k;
+      const paciente = PACIENTES_DEMO[n];
+      const { estado, llegadaEn } = estadoDemo(cupo.fecha_hora, ahora, k);
+      const citaId = uuidDe(`demo-${cupo.id}`);
+      const r = await cliente.query(
+        `INSERT INTO citas (id, codigo, paciente_id, dni_paciente, cupo_id, especialidad_id, dia_lima, estado, notificacion, llegada_en)
+         SELECT $1, $2, $3, $4, c.id, c.especialidad_id, $5, $6, 'ENVIADA', $7 FROM cupos c
+         WHERE c.id = $8 AND c.estado = 'DISPONIBLE'
+         ON CONFLICT DO NOTHING`,
+        [citaId, `HAMPI-${hash(`demo-${cupo.id}`).slice(0, 8).toUpperCase()}`, ids[n], paciente.dni, dia, estado, llegadaEn, cupo.id]);
+      if (r.rowCount) {
+        await cliente.query(`UPDATE cupos SET estado = 'OCUPADO' WHERE id = $1`, [cupo.id]);
+        creadas++;
+      } else {
+        await cliente.query(
+          `UPDATE citas SET estado = $2, llegada_en = COALESCE(llegada_en, $3)
+           WHERE id = $1 AND estado = 'RESERVADA' AND ($2 = 'ATENDIDA' OR ($3::timestamptz IS NOT NULL AND llegada_en IS NULL))`,
+          [citaId, estado, llegadaEn]);
+      }
+      // Las que ya se atendieron llevan su registro de atención, para que la demo del médico tenga historial.
+      if (estado === 'ATENDIDA') {
+        const a = ATENCIONES_DEMO[k % ATENCIONES_DEMO.length];
+        await cliente.query(
+          `INSERT INTO atenciones (cita_id, medico_id, medico, paciente_id, especialidad_id, establecimiento_id, fecha_hora, registrada_en,
+             motivo, signos, diagnosticos, indicaciones, proximo_control_dias)
+           SELECT ci.id, $2, $3, ci.paciente_id, $4, $5, $6, $6::timestamptz + interval '15 minutes', $7, $8, $9, $10, $11
+           FROM citas ci WHERE ci.id = $1 AND ci.estado = 'ATENDIDA'
+           ON CONFLICT DO NOTHING`,
+          [citaId, MEDICO_DEMO, cupo.medico, cupo.especialidad_id, cupo.establecimiento_id, cupo.fecha_hora, a.motivo,
+            JSON.stringify(a.signos), JSON.stringify(a.diagnosticos), a.indicaciones, a.control]);
+      }
+    }
+    if (cache && cuposMedico[0]) {
+      await cache.borrar(claveCuposDelDia(cuposMedico[0].especialidad_id, cuposMedico[0].establecimiento_id, dia)).catch(() => undefined);
     }
     await cliente.query('COMMIT');
     return creadas;

@@ -3374,3 +3374,40 @@ input[type='time'] {
     transition: none;
   }
 }
+.rol-chip[data-rol='MEDICO'] { background: #e3f4f1; color: #0d5c52; }
+.avatar-usuario[data-rol='MEDICO'] { background: #e3f4f1; color: #0d5c52; }
+
+/* ===== Spec 012 · Cupo de ventanilla (admisión) ===== */
+.columna-lector { display: grid; gap: 16px; }
+.columna-lector .lector { position: static; }
+.ventanilla h2 { margin-top: 0; }
+.canales-ventanilla { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.horas-ventanilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-bottom: 12px; max-height: 210px; overflow-y: auto; }
+.hora-ventanilla {
+  display: grid; gap: 1px; padding: 8px 6px; background: var(--fondo); border: 2px solid transparent; border-radius: 10px; font-weight: 400;
+}
+.hora-ventanilla small { font-size: 0.7rem; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hora-ventanilla[aria-checked='true'] { border-color: var(--primario); background: var(--primario-claro); }
+
+/* ===== Spec 012/013 · Ficha del paciente: cita por reprogramar y atención registrada ===== */
+.aviso-reprogramar {
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 16px 18px; margin-bottom: 16px;
+  border-radius: var(--radio); background: #fff6e0; border: 1px solid #f0dcae; color: #5c3d00;
+}
+.aviso-reprogramar .emoji { font-size: 1.8rem; }
+.aviso-reprogramar > div { flex: 1 1 240px; }
+.aviso-reprogramar p { margin: 2px 0 0; font-size: 0.92rem; }
+.aviso-reprogramar .primario { width: auto; }
+.insignia.alerta-reprogramar { background: #fff3dc; color: var(--ambar); margin-left: 6px; }
+.atencion-ficha { margin-top: 16px; border-top: 4px solid var(--exito) !important; }
+.atencion-ficha h2 { margin: 0 0 2px; }
+.indicaciones-ficha {
+  white-space: pre-line; background: var(--exito-claro); color: #0d3b2c; border-radius: var(--radio);
+  padding: 14px 16px; margin: 12px 0; font-size: 1rem; line-height: 1.5;
+}
+.control-ficha { margin: 0 0 12px; }
+.dx-ficha { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.dx-ficha li { background: var(--primario-claro); color: var(--primario-osc); padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; }
+.signos-ficha { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.signos-ficha span { display: grid; background: var(--fondo); border-radius: 10px; padding: 8px 10px; }
+.signos-ficha small { color: var(--texto-suave); font-size: 0.75rem; }

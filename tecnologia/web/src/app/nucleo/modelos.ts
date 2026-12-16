@@ -1,4 +1,4 @@
-export type Rol = 'PACIENTE' | 'PERSONAL_SALUD' | 'ESPECIALISTA_GERESA' | 'ADMINISTRADOR';
+export type Rol = 'PACIENTE' | 'PERSONAL_SALUD' | 'ESPECIALISTA_GERESA' | 'ADMINISTRADOR' | 'MEDICO';
 
 /** Lo que devuelve POST /identidad/sesion: `expiraEn` son segundos de vigencia del token. */
 export interface Sesion {
@@ -70,6 +70,10 @@ export interface Ficha {
   especialidadId: string;
   establecimientoId: string;
   reprogramacionesRestantes: number;
+  /** Spec 012 · RT-12: el médico ya no atiende en ese horario; hay que elegir otro. */
+  porReprogramar?: boolean;
+  /** Spec 013 · RM-10: lo que el médico registró al atender. */
+  atencion?: Pick<AtencionRegistrada, 'motivo' | 'signos' | 'imc' | 'diagnosticos' | 'indicaciones' | 'proximoControlDias' | 'medico'>;
 }
 
 export interface CitaResumen {
@@ -79,6 +83,7 @@ export interface CitaResumen {
   establecimiento: string;
   fechaHora: string;
   estado: string;
+  porReprogramar?: boolean;
 }
 
 /** Spec 007 · Admisión con QR */
@@ -226,3 +231,126 @@ export interface DatosProgramacion {
   duracionMin?: number;
   activa?: boolean;
 }
+
+// ===== Spec 012 · Turnos de médicos =====
+export type TipoTurno = 'M' | 'T' | 'GD' | 'GN' | 'L';
+export type TipoAusencia = 'VACACIONES' | 'LICENCIA' | 'CAPACITACION' | 'OTRO';
+export type CanalCupo = 'WEB' | 'ADMISION' | 'REFERENCIA';
+
+export interface MedicoAdmin {
+  id: string;
+  cmp: string;
+  nombres: string;
+  dni: string | null;
+  establecimientoId: string;
+  especialidadId: string;
+  consultorio: string;
+  duracionMin: number;
+  activo: boolean;
+  establecimiento: string;
+  especialidad: string;
+}
+
+export interface DefinicionesTurnos {
+  turnos: { tipo: TipoTurno; nombre: string; inicio: string; fin: string; horas: number; consulta: boolean }[];
+  tiposAusencia: TipoAusencia[];
+  canales: { canal: CanalCupo; porCada10: number }[];
+  topeHorasMes: number;
+}
+
+export interface AusenciaMedico { id: string; medicoId: string; tipo: TipoAusencia; desde: string; hasta: string; motivo: string; anulada: boolean }
+export interface BloqueoMedico { id: string; medicoId: string; dia: string; horaInicio: string; horaFin: string; motivo: string; anulado: boolean }
+
+export interface RolMensual {
+  mes: string;
+  hoy: string;
+  dias: { dia: string; numero: number; diaSemana: string; domingo: boolean; pasado: boolean }[];
+  medicos: {
+    medico: MedicoAdmin;
+    horas: number;
+    turnos: Partial<Record<string, TipoTurno>>;
+    ausencias: AusenciaMedico[];
+    ausente: Partial<Record<string, TipoAusencia>>;
+    bloqueos: BloqueoMedico[];
+  }[];
+}
+
+export interface ResultadoSincronizacion {
+  cuposOfrecidos: number;
+  cuposAnulados: number;
+  citasAfectadas: number;
+  citasRestablecidas: number;
+  avisosEnviados: number;
+}
+
+export interface CupoPresencial { id: string; fechaHora: string; consultorio: string; medico: string; canal: CanalCupo }
+
+// ===== Spec 013 · Rol MÉDICO =====
+export type EstadoAgendaMedico = 'POR_LLEGAR' | 'EN_ESPERA' | 'ATENDIDA' | 'NO_ASISTIO' | 'NO_LLEGO';
+
+export interface CitaAgendaMedico {
+  citaId: string;
+  codigo: string;
+  fechaHora: string;
+  paciente: string;
+  dni: string;
+  canal: CanalCupo;
+  estado: string;
+  estadoAgenda: EstadoAgendaMedico;
+  llegadaEn: string | null;
+  porReprogramar: boolean;
+}
+
+export interface AgendaMedico {
+  medico: { id: string; nombres: string; cmp: string; consultorio: string; duracionMin: number; establecimiento: string; especialidad: string };
+  fecha: string;
+  hoy: boolean;
+  turno: { tipo: TipoTurno; nombre: string; inicio: string; fin: string; consulta: boolean } | null;
+  ausencia: { tipo: TipoAusencia; desde: string; hasta: string } | null;
+  bloqueos: { horaInicio: string; horaFin: string; motivo: string }[];
+  resumen: { citas: number; porLlegar: number; enEspera: number; atendidas: number; noAsistieron: number };
+  citas: CitaAgendaMedico[];
+}
+
+export interface SignosVitales {
+  presionSistolica?: number | null;
+  presionDiastolica?: number | null;
+  frecuenciaCardiaca?: number | null;
+  temperatura?: number | null;
+  saturacion?: number | null;
+  pesoKg?: number | null;
+  tallaCm?: number | null;
+}
+
+export interface Diagnostico { codigo: string; descripcion: string }
+
+export interface AtencionRegistrada {
+  citaId: string;
+  fechaHora: string;
+  medico: string;
+  especialidad: string;
+  establecimiento: string;
+  motivo: string;
+  signos: SignosVitales;
+  imc: number | null;
+  diagnosticos: Diagnostico[];
+  indicaciones: string;
+  proximoControlDias: number | null;
+}
+
+export interface FichaAtencion {
+  cita: CitaAgendaMedico;
+  atencion: AtencionRegistrada | null;
+  historial: AtencionRegistrada[];
+  cie10: Diagnostico[];
+}
+
+export interface NuevaAtencion {
+  motivo: string;
+  signos: SignosVitales;
+  diagnosticos: string[];
+  indicaciones: string;
+  proximoControlDias: number | null;
+}
+
+export interface RolDelMedico { mes: string; horas: number; dias: { dia: string; turno: TipoTurno | null; ausencia: TipoAusencia | null }[] }

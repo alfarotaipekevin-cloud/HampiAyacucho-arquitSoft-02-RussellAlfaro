@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BarraPortal } from '../../componentes/barra-portal';
+import { RolTurnos } from './rol-turnos';
 import { AdministracionService } from '../../nucleo/administracion.service';
 import { mensajeDeError } from '../../nucleo/api';
 import { diaLargo } from '../../nucleo/formato';
@@ -10,15 +11,16 @@ import {
 } from '../../nucleo/modelos';
 import { SesionService } from '../../nucleo/sesion.service';
 
-type Vista = 'resumen' | 'usuarios' | 'horarios';
+type Vista = 'resumen' | 'usuarios' | 'horarios' | 'turnos';
 
 export const NOMBRES_ROL: Record<Rol, string> = {
   PACIENTE: 'Paciente',
   PERSONAL_SALUD: 'Personal de salud',
   ESPECIALISTA_GERESA: 'Especialista GERESA',
   ADMINISTRADOR: 'Administrador',
+  MEDICO: 'Médico',
 };
-const ROLES: Rol[] = ['PACIENTE', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRADOR'];
+const ROLES: Rol[] = ['PACIENTE', 'MEDICO', 'PERSONAL_SALUD', 'ESPECIALISTA_GERESA', 'ADMINISTRADOR'];
 const DIAS = [
   { n: 1, corto: 'L', nombre: 'Lunes' }, { n: 2, corto: 'M', nombre: 'Martes' }, { n: 3, corto: 'M', nombre: 'Miércoles' },
   { n: 4, corto: 'J', nombre: 'Jueves' }, { n: 5, corto: 'V', nombre: 'Viernes' }, { n: 6, corto: 'S', nombre: 'Sábado' },
@@ -40,7 +42,7 @@ const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5)
  */
 @Component({
   selector: 'app-administracion',
-  imports: [BarraPortal, FormsModule],
+  imports: [BarraPortal, FormsModule, RolTurnos],
   templateUrl: './administracion.html',
 })
 export class Administracion {
@@ -103,7 +105,7 @@ export class Administracion {
 
   constructor() {
     const pedida = this.ruta.snapshot.queryParamMap.get('vista') as Vista | null;
-    if (pedida && ['resumen', 'usuarios', 'horarios'].includes(pedida)) this.vista.set(pedida);
+    if (pedida && ['resumen', 'usuarios', 'horarios', 'turnos'].includes(pedida)) this.vista.set(pedida);
     this.iniciar();
   }
 

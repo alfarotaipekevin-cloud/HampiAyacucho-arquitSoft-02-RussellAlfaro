@@ -1,4 +1,4 @@
-import { RequestHandler } from 'express';
+import { RequestHandler, Router } from 'express';
 import { Rol } from '../../shared/dominio/usuario-autenticado';
 import { Reloj } from '../../shared/dominio/reloj';
 import { CancelarCitaUseCase } from './aplicacion/cancelar-cita.use-case';
@@ -7,7 +7,11 @@ import { ConsultarMisCitasUseCase } from './aplicacion/consultar-mis-citas.use-c
 import { ConstructorFicha, ExportadorFicha } from './aplicacion/ficha-cita';
 import { ReservarCitaUseCase } from './aplicacion/reservar-cita.use-case';
 import { ReprogramarCitaUseCase } from './aplicacion/reprogramar-cita.use-case';
-import { RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal, RepositorioProgramaciones, RepositorioResumenAdmin } from './dominio/repositorios';
+import { RepositorioAtenciones, RepositorioCatalogo, RepositorioCitas, RepositorioCupos, RepositorioPersonal, RepositorioProgramaciones, RepositorioResumenAdmin, RepositorioTurnos } from './dominio/repositorios';
+import { AgendaMedicoUseCase } from './aplicacion/agenda-medico.use-case';
+import { CupoPresencialUseCase } from './aplicacion/cupo-presencial.use-case';
+import { TurnosMedicosUseCase } from './aplicacion/turnos-medicos.use-case';
+import { crearRutasTurnos } from './presentacion/turnos.routes';
 import { AdministracionCitasUseCase } from './aplicacion/administracion-citas.use-case';
 import { AdmisionUseCase } from './aplicacion/admision.use-case';
 import { InformeCitasUseCase } from './aplicacion/informe-citas.use-case';
@@ -21,6 +25,10 @@ export interface DependenciasCitas {
   personal: RepositorioPersonal;
   programaciones: RepositorioProgramaciones;
   resumenAdmin: RepositorioResumenAdmin;
+  /** Spec 012: médicos y rol de turnos. */
+  turnos: RepositorioTurnos;
+  /** Spec 013: atenciones registradas por el médico. */
+  atenciones: RepositorioAtenciones;
   identidad: ValidadorIdentidad;
   notificador: Notificador;
   pacientes: DirectorioPacientes;
@@ -51,14 +59,25 @@ export const TARJETA_ADMISION = {
   roles: ['PERSONAL_SALUD'] as Rol[],
 };
 
+/** Spec 013: el médico entra a su agenda y registra la atención. */
+export const TARJETA_AGENDA_MEDICO = {
+  clave: 'agenda-medico',
+  nombre: 'Mi agenda',
+  descripcion: 'Tus pacientes del día, el registro de la atención y tu rol de turnos',
+  estado: 'ACTIVO' as const,
+  ruta: '/medico',
+  roles: ['MEDICO'] as Rol[],
+};
+
 /** Raíz de composición del módulo Citas: aquí se eligen las implementaciones concretas. */
 export function crearModuloCitas(d: DependenciasCitas) {
   const ficha = new ConstructorFicha(d.catalogo, d.qr);
-  const rutas = crearRutasCitas(
+  const reservarCita = new ReservarCitaUseCase(d.citas, d.cupos, d.catalogo, d.identidad, d.notificador, d.pacientes, ficha, d.reloj);
+  const rutasCitas = crearRutasCitas(
     {
       disponibilidad: new ConsultarDisponibilidadUseCase(d.catalogo, d.cupos, d.reloj),
-      reservarCita: new ReservarCitaUseCase(d.citas, d.cupos, d.catalogo, d.identidad, d.notificador, d.pacientes, ficha, d.reloj),
-      misCitas: new ConsultarMisCitasUseCase(d.citas, d.catalogo, d.pacientes, ficha, d.reloj),
+      reservarCita,
+      misCitas: new ConsultarMisCitasUseCase(d.citas, d.catalogo, d.pacientes, ficha, d.reloj, d.atenciones),
       cancelarCita: new CancelarCitaUseCase(d.citas, d.reloj),
       reprogramarCita: new ReprogramarCitaUseCase(d.citas, d.cupos, d.catalogo, d.notificador, d.pacientes, ficha, d.reloj),
       exportador: d.exportador,
@@ -74,5 +93,21 @@ export function crearModuloCitas(d: DependenciasCitas) {
       soloAdministrador: d.autorizarRol('ADMINISTRADOR'),
     },
   );
-  return { rutas, tarjetas: [TARJETA_CITAS, TARJETA_ADMISION] };
+  const rutasTurnos = crearRutasTurnos(
+    {
+      turnos: new TurnosMedicosUseCase(d.turnos, d.catalogo, d.programaciones, d.pacientes, d.notificador, d.reloj),
+      agendaMedico: new AgendaMedicoUseCase(d.turnos, d.citas, d.atenciones, d.catalogo, d.pacientes, d.reloj),
+      presencial: new CupoPresencialUseCase(d.cupos, d.catalogo, d.personal, d.pacientes, reservarCita, d.reloj),
+    },
+    {
+      autenticar: d.autenticar,
+      soloAdministrador: d.autorizarRol('ADMINISTRADOR'),
+      soloMedico: d.autorizarRol('MEDICO'),
+      soloPersonal: d.autorizarRol('PERSONAL_SALUD'),
+    },
+  );
+  // Las rutas de turnos van primero: así "/medico/…" o "/admision/presencial" no se leen como un id de cita.
+  const rutas = Router();
+  rutas.use(rutasTurnos, rutasCitas);
+  return { rutas, tarjetas: [TARJETA_CITAS, TARJETA_ADMISION, TARJETA_AGENDA_MEDICO] };
 }

@@ -1,4 +1,5 @@
 import { ReglaNegocioError } from '../../../shared/dominio/errores';
+import type { CanalCupo } from './turnos';
 
 /** ANULADO (spec 010 · RAD-09): el horario cambió y el cupo ya no se ofrece. */
 export type EstadoCupo = 'DISPONIBLE' | 'OCUPADO' | 'ANULADO';
@@ -14,6 +15,12 @@ export interface DatosCupo {
   fechaHora: Date;
   duracionMin: number;
   estado: EstadoCupo;
+  /** Spec 012: médico del rol de turnos del que salió el cupo (null si salió de un horario fijo). */
+  medicoId?: string | null;
+  /** Spec 012 · RT-10: dónde se ofrece el cupo. Sin valor = WEB. */
+  canal?: CanalCupo;
+  /** Spec 012 · RT-12: el médico ya no atiende a esa hora; si se libera, queda ANULADO. */
+  suspendido?: boolean;
 }
 
 /** Entidad: horario de atención de una especialidad en un establecimiento. */
@@ -26,6 +33,9 @@ export class Cupo {
   get consultorio() { return this.datos.consultorio; }
   get medico() { return this.datos.medico; }
   get fechaHora() { return this.datos.fechaHora; }
+  get medicoId() { return this.datos.medicoId ?? null; }
+  get canal(): CanalCupo { return this.datos.canal ?? 'WEB'; }
+  get suspendido() { return this.datos.suspendido ?? false; }
 
   estaDisponible(): boolean {
     return this.datos.estado === 'DISPONIBLE';
@@ -39,8 +49,9 @@ export class Cupo {
     this.datos.estado = 'OCUPADO';
   }
 
+  /** Spec 012 · RT-12: un cupo suspendido (el médico ya no atiende) no vuelve a ofrecerse. */
   liberar(): void {
-    this.datos.estado = 'DISPONIBLE';
+    this.datos.estado = this.suspendido ? 'ANULADO' : 'DISPONIBLE';
   }
 
   instantanea(): DatosCupo {

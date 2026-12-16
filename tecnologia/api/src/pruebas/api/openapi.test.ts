@@ -44,8 +44,8 @@ describe('Documentación OpenAPI/Swagger', () => {
     }
   });
 
-  test('el contrato cubre las 38 operaciones de las specs 002 a 005 y 007 a 010', () => {
+  test('el contrato cubre las 56 operaciones de las specs 002 a 005, 007 a 010, 012 y 013', () => {
     const operaciones = Object.entries(documentoOpenApi.paths).flatMap(([ruta, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${ruta}`));
-    expect(operaciones).toHaveLength(38);
+    expect(operaciones).toHaveLength(56);
   });
 });

@@ -79,6 +79,7 @@ export const TEXTOS = {
     admision: 'Admisión',
     informes: 'Informes',
     administracion: 'Administración',
+    agenda: 'Mi agenda',
   },
   portal: {
     saludo: 'Hola,',
@@ -98,6 +99,8 @@ export const TEXTOS = {
     disponible: 'Disponible',
     abrirAdmision: 'Abrir admisión',
     abrirAdministracion: 'Abrir administración',
+    bajadaMedico: 'Revisa a tus pacientes del día, registra la atención y consulta tu rol de turnos.',
+    abrirAgenda: 'Abrir mi agenda',
     bajadaAdministrador: 'Gestiona las cuentas, el personal de cada establecimiento y los horarios de los médicos.',
     hoyTitulo: 'Hoy en tu establecimiento',
     hoyCitas: 'Citas de hoy',

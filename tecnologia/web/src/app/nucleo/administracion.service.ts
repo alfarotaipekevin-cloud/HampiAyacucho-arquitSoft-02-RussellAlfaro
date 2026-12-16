@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API } from './api';
 import {
+  AusenciaMedico, BloqueoMedico, DefinicionesTurnos, MedicoAdmin, ResultadoSincronizacion, RolMensual, TipoAusencia, TipoTurno,
   CatalogoAdmin, DatosProgramacion, NuevaCuenta, Programacion, ResumenCitasAdmin, ResumenCuentas, Rol, UsuarioAdmin,
 } from './modelos';
 
@@ -64,5 +65,51 @@ export class AdministracionService {
 
   cambiarProgramacion(id: string, cambios: DatosProgramacion) {
     return firstValueFrom(this.http.patch<Programacion>(`${API}/citas/admin/programaciones/${id}`, cambios));
+  }
+
+  // ===== Spec 012 · Turnos de médicos =====
+  definicionesTurnos() {
+    return firstValueFrom(this.http.get<DefinicionesTurnos>(`${API}/citas/admin/turnos/definiciones`));
+  }
+
+  medicos(establecimientoId: string, especialidadId: string) {
+    return firstValueFrom(this.http.get<MedicoAdmin[]>(`${API}/citas/admin/medicos`, { params: { establecimientoId, especialidadId } }));
+  }
+
+  crearMedico(datos: Partial<MedicoAdmin>) {
+    return firstValueFrom(this.http.post<MedicoAdmin>(`${API}/citas/admin/medicos`, datos));
+  }
+
+  cambiarMedico(id: string, cambios: Partial<MedicoAdmin>) {
+    return firstValueFrom(this.http.patch<ResultadoSincronizacion & { medico: MedicoAdmin }>(`${API}/citas/admin/medicos/${id}`, cambios));
+  }
+
+  rol(establecimientoId: string, especialidadId: string, mes: string) {
+    return firstValueFrom(this.http.get<RolMensual>(`${API}/citas/admin/rol`, { params: { establecimientoId, especialidadId, mes } }));
+  }
+
+  asignarTurno(medicoId: string, dia: string, tipo: TipoTurno) {
+    return firstValueFrom(this.http.put<ResultadoSincronizacion & { horasMes: number }>(`${API}/citas/admin/medicos/${medicoId}/turnos/${dia}`, { tipo }));
+  }
+
+  copiarMesAnterior(establecimientoId: string, especialidadId: string, mes: string) {
+    return firstValueFrom(this.http.post<{ copiados: number; omitidos: { medico: string; dia: string; motivo: string }[]; citasAfectadas: number }>(
+      `${API}/citas/admin/rol/copiar`, { establecimientoId, especialidadId, mes }));
+  }
+
+  registrarAusencia(medicoId: string, datos: { tipo: TipoAusencia; desde: string; hasta: string; motivo: string }) {
+    return firstValueFrom(this.http.post<ResultadoSincronizacion & { ausencia: AusenciaMedico }>(`${API}/citas/admin/medicos/${medicoId}/ausencias`, datos));
+  }
+
+  anularAusencia(id: string) {
+    return firstValueFrom(this.http.post<ResultadoSincronizacion>(`${API}/citas/admin/ausencias/${id}/anular`, {}));
+  }
+
+  registrarBloqueo(medicoId: string, datos: { dia: string; horaInicio: string; horaFin: string; motivo: string }) {
+    return firstValueFrom(this.http.post<ResultadoSincronizacion & { bloqueo: BloqueoMedico }>(`${API}/citas/admin/medicos/${medicoId}/bloqueos`, datos));
+  }
+
+  anularBloqueo(id: string) {
+    return firstValueFrom(this.http.post<ResultadoSincronizacion>(`${API}/citas/admin/bloqueos/${id}/anular`, {}));
   }
 }

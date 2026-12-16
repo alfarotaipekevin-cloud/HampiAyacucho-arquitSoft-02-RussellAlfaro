@@ -32,6 +32,19 @@
       }
     }
 
+    @if (f.porReprogramar && f.estado === 'RESERVADA') {
+      <div class="aviso-reprogramar" role="alert">
+        <span class="emoji" aria-hidden="true">📣</span>
+        <div>
+          <b>Tu médico no atenderá en este horario</b>
+          <p>Por un cambio en su turno, esta cita debe moverse. Elige otra fecha sin costo; este cambio no cuenta en tu límite.</p>
+        </div>
+        @if (!reprogramando()) {
+          <button type="button" class="primario" (click)="abrirReprogramar()">📅 Elegir otra fecha</button>
+        }
+      </div>
+    }
+
     <section class="tarjeta ficha-boleto">
       <div class="ficha-qr-lado">
         <img class="ficha-qr" [src]="f.qr" [alt]="'Código QR de la cita ' + f.codigo" />
@@ -69,7 +82,7 @@
           <button type="button" class="primario" [disabled]="descargando()" (click)="descargar()">
             {{ descargando() ? textos.ficha.descargando : textos.ficha.descargar }}
           </button>
-          @if (sePuedeReprogramar && f.reprogramacionesRestantes > 0 && !reprogramando()) {
+          @if (sePuedeReprogramar && (f.reprogramacionesRestantes > 0 || f.porReprogramar) && !reprogramando()) {
             <button type="button" class="secundario" (click)="abrirReprogramar()">📅 {{ textos.ficha.reprogramar }}</button>
           }
           @if (sePuedeCancelar) {
@@ -78,11 +91,34 @@
             </button>
           }
         </div>
-        @if (sePuedeReprogramar && f.reprogramacionesRestantes === 0) {
+        @if (sePuedeReprogramar && f.reprogramacionesRestantes === 0 && !f.porReprogramar) {
           <p class="nota-reglas">{{ textos.reprogramar.sinCambios }}</p>
         }
       </div>
     </section>
+
+    @if (f.atencion; as a) {
+      <section class="tarjeta atencion-ficha" aria-labelledby="titulo-atencion-ficha">
+        <h2 id="titulo-atencion-ficha">🩺 Lo que indicó tu médico</h2>
+        <p class="suave">{{ a.medico }} · {{ fechaHoraLarga(f.fechaHora) }}</p>
+        <div class="indicaciones-ficha">{{ a.indicaciones }}</div>
+        @if (a.proximoControlDias) {
+          <p class="control-ficha">📅 Vuelve a control en <b>{{ a.proximoControlDias }} días</b>. Reserva tu cita desde el portal.</p>
+        }
+        <ul class="dx-ficha">
+          @for (d of a.diagnosticos; track d.codigo) {
+            <li><b>{{ d.codigo }}</b> {{ d.descripcion }}</li>
+          }
+        </ul>
+        @if (signosDe(a).length) {
+          <div class="signos-ficha">
+            @for (s of signosDe(a); track s.nombre) {
+              <span><small>{{ s.nombre }}</small><b>{{ s.valor }}</b></span>
+            }
+          </div>
+        }
+      </section>
+    }
 
     @if (reprogramando()) {
       <app-reprogramar [ficha]="f" (reprogramada)="alReprogramar($event)" (cerrar)="reprogramando.set(false)" />

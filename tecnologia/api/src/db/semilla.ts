@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { COLUMNAS_PROGRAMACION, Programacion } from '../modules/citas';
-import type { DatosCupo, DatosProgramacion, Especialidad, Establecimiento } from '../modules/citas';
+import { COLUMNAS_PROGRAMACION, PlanificadorAgenda, Programacion, TurnosPostgresRepository } from '../modules/citas';
+import type { DatosCupo, DatosMedico, DatosProgramacion, Especialidad, Establecimiento, TipoTurno, Turno } from '../modules/citas';
+import { diaEnLima } from '../shared/dominio/fecha-lima';
+import { diaIsoDe } from '../modules/citas/dominio/programacion';
+import { diasDelMes, mesDe, moverDia } from '../modules/citas/dominio/turnos';
 import type { Rol } from '../shared/dominio/usuario-autenticado';
 
 // Datos de prueba de la spec 004, §6. Todo es ficticio (constitución, P6).
@@ -42,6 +45,8 @@ export const USUARIOS_DEMO: { dni: string; nombres: string; apellidoPaterno: str
   { dni: '70000096', nombres: 'Personal Huanta', apellidoPaterno: 'Demo', apellidoMaterno: 'Hampi', rol: 'PERSONAL_SALUD' },
   { dni: '70000098', nombres: 'Especialista', apellidoPaterno: 'Geresa', apellidoMaterno: 'Demo', rol: 'ESPECIALISTA_GERESA' },
   { dni: '70000097', nombres: 'Administrador', apellidoPaterno: 'Hampi', apellidoMaterno: 'Demo', rol: 'ADMINISTRADOR' },
+  // Spec 013: médica demo, vinculada a "Dra. Rocío Quispe Huamán" (Medicina general, H. Regional).
+  { dni: '70000094', nombres: 'Rocío', apellidoPaterno: 'Quispe', apellidoMaterno: 'Huamán', rol: 'MEDICO' },
 ];
 export const CONTRASENA_DEMO = 'Hampi2026';
 
@@ -139,4 +144,58 @@ export async function sembrarPostgres(bd: Pool, ahora: Date, hashContrasenaDemo:
   } finally {
     cliente.release();
   }
+  // Spec 012: médicos, rol base y cupos de la ventana (cada vez que se siembra entran los días nuevos).
+  await sembrarTurnosPostgres(bd, ahora);
 }
+
+/**
+ * Spec 012: médicos del rol de turnos (ficticios). Usan consultorios propios (10 a 13)
+ * para no cruzarse con los horarios fijos de la spec 010 (RT-05).
+ */
+export const MEDICOS_SEMILLA: DatosMedico[] = [
+  { id: 'med-rquispe', cmp: '045821', nombres: 'Dra. Rocío Quispe Huamán', dni: '70000094', establecimientoId: 'hra', especialidadId: 'mg', consultorio: 'Consultorio 11', duracionMin: 20, activo: true },
+  { id: 'med-acardenas', cmp: '038112', nombres: 'Dr. Alberto Cárdenas Ruiz', dni: null, establecimientoId: 'hra', especialidadId: 'mg', consultorio: 'Consultorio 12', duracionMin: 20, activo: true },
+  { id: 'med-hpariona', cmp: '052233', nombres: 'Dr. Henry Pariona Sulca', dni: null, establecimientoId: 'hra', especialidadId: 'ped', consultorio: 'Consultorio 13', duracionMin: 20, activo: true },
+  { id: 'med-mccahuana', cmp: '049907', nombres: 'Dra. Maribel Ccahuana Tineo', dni: null, establecimientoId: 'hah', especialidadId: 'mg', consultorio: 'Consultorio 10', duracionMin: 20, activo: true },
+];
+
+/**
+ * Rol base de la semilla, como un rol mensual típico: de lunes a viernes cada médico alterna semanas
+ * de mañana y de tarde; el Dr. Cárdenas hace una guardia diurna el primer sábado; el Dr. Pariona hace
+ * una guardia nocturna el viernes de la tercera semana (y el sábado descansa, RT-07). Domingos libres.
+ * Todos quedan por debajo de 150 horas al mes (RT-06).
+ */
+export function tipoTurnoSemilla(k: number, dia: string): TipoTurno {
+  const iso = diaIsoDe(dia);
+  const numero = Number(dia.slice(8));
+  const semana = Math.floor((numero - 1) / 7);
+  if (iso === 7) return 'L';
+  if (iso === 6) return k === 1 && numero <= 7 ? 'GD' : 'L';
+  if (k === 2 && iso === 5 && semana === 2) return 'GN';
+  return (semana + k) % 2 === 0 ? 'M' : 'T';
+}
+
+/** Turnos de la semilla del mes de `desde` y del siguiente. */
+export function turnosSemilla(desde: Date): Turno[] {
+  const mes = mesDe(diaEnLima(desde));
+  const siguiente = mesDe(moverDia(`${mes}-28`, 7));
+  return [mes, siguiente].flatMap((m) => diasDelMes(m)).flatMap((dia) =>
+    MEDICOS_SEMILLA.map((medico, k) => ({ medicoId: medico.id, dia, tipo: tipoTurnoSemilla(k, dia) })));
+}
+
+/** Siembra médicos y rol base (sin pisar lo que cambió el administrador) y materializa los cupos de la ventana. */
+export async function sembrarTurnosPostgres(bd: Pool, ahora: Date) {
+  const repo = new TurnosPostgresRepository(bd);
+  for (const m of MEDICOS_SEMILLA) {
+    await bd.query(
+      `INSERT INTO medicos (id, cmp, nombres, dni, establecimiento_id, especialidad_id, consultorio, duracion_min, activo)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING`,
+      [m.id, m.cmp, m.nombres, m.dni, m.establecimientoId, m.especialidadId, m.consultorio, m.duracionMin, m.activo]);
+  }
+  const turnos = turnosSemilla(ahora);
+  await bd.query(
+    `INSERT INTO turnos (medico_id, dia, tipo) SELECT * FROM unnest($1::text[], $2::date[], $3::text[]) ON CONFLICT DO NOTHING`,
+    [turnos.map((t) => t.medicoId), turnos.map((t) => t.dia), turnos.map((t) => t.tipo)]);
+  await new PlanificadorAgenda(repo, { ahora: () => ahora }).sincronizarTodos();
+}
+

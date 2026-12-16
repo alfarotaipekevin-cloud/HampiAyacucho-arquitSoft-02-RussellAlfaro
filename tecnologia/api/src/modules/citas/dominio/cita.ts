@@ -29,6 +29,8 @@ export interface DatosCita {
   llegadaEn?: Date | null;
   /** Spec 008: cuántas veces se cambió la fecha u hora de la cita. */
   reprogramaciones?: number;
+  /** Spec 012 · RT-12: el médico ya no atiende a esa hora; el paciente debe elegir otro horario. */
+  porReprogramar?: boolean;
 }
 
 export interface ContextoReprogramacion {
@@ -82,7 +84,7 @@ export class Cita {
   }
 
   static restaurar(datos: DatosCita): Cita {
-    return new Cita({ ...datos, llegadaEn: datos.llegadaEn ?? null, reprogramaciones: datos.reprogramaciones ?? 0 });
+    return new Cita({ ...datos, llegadaEn: datos.llegadaEn ?? null, reprogramaciones: datos.reprogramaciones ?? 0, porReprogramar: datos.porReprogramar ?? false });
   }
 
   get id() { return this.datos.id; }
@@ -95,6 +97,7 @@ export class Cita {
   get creadaEn() { return this.datos.creadaEn; }
   get llegadaEn() { return this.datos.llegadaEn ?? null; }
   get reprogramaciones() { return this.datos.reprogramaciones ?? 0; }
+  get porReprogramar() { return this.datos.porReprogramar ?? false; }
   /** RR-03 */
   get reprogramacionesRestantes() { return Math.max(0, Cita.MAX_REPROGRAMACIONES - this.reprogramaciones); }
 
@@ -143,7 +146,8 @@ export class Cita {
     if (this.datos.cupo.fechaHora.getTime() - c.ahora.getTime() < Cita.HORAS_MINIMAS_CANCELACION * 3600_000) {
       throw new ReglaNegocioError('FUERA_DE_PLAZO', `RR-02: solo puedes reprogramar hasta ${Cita.HORAS_MINIMAS_CANCELACION} horas antes de la cita`);
     }
-    if (this.reprogramaciones >= Cita.MAX_REPROGRAMACIONES) {
+    // RT-12: si el médico ya no atiende a esa hora, reprogramar no cuenta para el límite.
+    if (!this.porReprogramar && this.reprogramaciones >= Cita.MAX_REPROGRAMACIONES) {
       throw new ReglaNegocioError('LIMITE_REPROGRAMACIONES', `RR-03: esta cita ya se reprogramó ${Cita.MAX_REPROGRAMACIONES} veces`);
     }
     const nuevo = c.nuevoCupo;
@@ -170,6 +174,7 @@ export class Cita {
     anterior.liberar();
     this.datos.cupo = nuevo;
     this.datos.reprogramaciones = this.reprogramaciones + 1;
+    this.datos.porReprogramar = false;
     this.datos.notificacion = 'PENDIENTE';
     return anterior;
   }
@@ -215,6 +220,25 @@ export class Cita {
       throw new ReglaNegocioError('SIN_LLEGADA', 'RA-05: primero registra la llegada del paciente');
     }
     this.confirmarAsistencia();
+  }
+
+  /** Spec 013 · RM-02: el médico solo ve y atiende las citas de sus propios cupos. */
+  esDelMedico(medicoId: string): boolean {
+    return this.datos.cupo.medicoId === medicoId;
+  }
+
+  /** Spec 013 · RM-04: pasada la tolerancia, el médico marca que el paciente no se presentó. */
+  marcarNoAsistio(ahora: Date): void {
+    if (this.datos.estado !== EstadoCita.RESERVADA) {
+      throw new ReglaNegocioError('CITA_NO_RESERVADA', 'RM-04: solo una cita reservada puede marcarse como no asistida');
+    }
+    if (this.datos.llegadaEn) {
+      throw new ReglaNegocioError('LLEGADA_YA_REGISTRADA', 'RM-04: el paciente sí llegó; atiéndelo');
+    }
+    if (!this.vencioLaTolerancia(ahora)) {
+      throw new ReglaNegocioError('AUN_EN_TOLERANCIA', `RM-04: espera ${Cita.MINUTOS_TOLERANCIA} minutos después de la hora de la cita`);
+    }
+    this.datos.estado = EstadoCita.NO_ASISTIO;
   }
 
   /** RN-04: solo una cita reservada puede marcarse como atendida. */

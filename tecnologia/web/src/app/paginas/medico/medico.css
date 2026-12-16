@@ -1,0 +1,104 @@
+/* Spec 013 · Agenda del médico */
+:host {
+  --t-m: #dceefb; --t-m-txt: #12507f;
+  --t-t: #ffe9c7; --t-t-txt: #8a4b00;
+  --t-gd: #ead9f7; --t-gd-txt: #5b2a86;
+  --t-gn: #2f2a4f; --t-gn-txt: #ffffff;
+  --t-l: #f1f3f4; --t-l-txt: #78858c;
+  --t-aus: #fde3ec; --t-aus-txt: #a3214f;
+}
+.quien-medico { display: flex; gap: 14px; align-items: center; }
+.avatar-doctor {
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 800; font-size: 1.2rem; border: 2px solid rgba(255, 255, 255, 0.5);
+}
+.consultorio-chip {
+  background: rgba(255, 255, 255, 0.16); color: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 0.92rem;
+}
+.agenda-medico { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.rejilla-medico { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.columna-agenda { display: grid; gap: 16px; min-width: 0; }
+.columna-agenda > .tarjeta { margin: 0; }
+
+.turno-hoy { display: flex; gap: 16px; align-items: flex-start; border-left: 6px solid var(--t-l-txt) !important; }
+.turno-hoy h2 { margin: 2px 0 4px; font-size: 1.15rem; }
+.turno-hoy p { margin: 0; }
+.turno-hoy .fecha-capital { text-transform: capitalize; font-size: 0.85rem; }
+.icono-turno { font-size: 2rem; line-height: 1; }
+.turno-hoy[data-tipo='M'] { border-left-color: var(--t-m-txt) !important; background: linear-gradient(90deg, var(--t-m), #fff 70%); }
+.turno-hoy[data-tipo='T'] { border-left-color: #d98a1c !important; background: linear-gradient(90deg, var(--t-t), #fff 70%); }
+.turno-hoy[data-tipo='GD'] { border-left-color: var(--t-gd-txt) !important; background: linear-gradient(90deg, var(--t-gd), #fff 70%); }
+.turno-hoy[data-tipo='GN'] { border-left-color: var(--t-gn) !important; background: linear-gradient(90deg, #dcdaf0, #fff 70%); }
+.turno-hoy[data-tipo='AUS'] { border-left-color: var(--t-aus-txt) !important; background: linear-gradient(90deg, var(--t-aus), #fff 70%); }
+.bloqueo-chip {
+  display: inline-block; margin-top: 8px !important; background: #fff6e0; color: var(--ambar);
+  padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+}
+
+.estado-medico[data-estado='EN_ESPERA'] { background: #fff3dc; color: var(--ambar); }
+.estado-medico[data-estado='ATENDIDA'] { background: var(--exito-claro); color: var(--exito-osc); }
+.estado-medico[data-estado='NO_ASISTIO'], .estado-medico[data-estado='NO_LLEGO'] { background: #fdecea; color: var(--rojo); }
+.estado-medico[data-estado='POR_LLEGAR'] { background: #e7f1fb; color: #1b4f80; }
+.fila-medico.en_espera { background: #fffaf0; }
+.accion-agenda .primario, .accion-agenda .secundario { width: auto; padding: 8px 14px; white-space: nowrap; }
+
+.mi-rol { position: sticky; top: 80px; margin: 0; }
+.mi-rol h2 { margin: 0 0 2px; font-size: 1.05rem; }
+.mi-rol > .suave { margin: 0 0 12px; font-size: 0.88rem; }
+.mini-mes { max-width: 360px; margin: 0 auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cab-mini { text-align: center; font-size: 0.7rem; color: var(--texto-suave); font-weight: 700; }
+.dia-mini {
+  aspect-ratio: 1; border-radius: 8px; display: grid; place-content: center; text-align: center; line-height: 1.05;
+}
+.dia-mini b { font-size: 0.82rem; }
+.dia-mini small { font-size: 0.6rem; font-weight: 800; min-height: 0.6rem; }
+.dia-mini.hoy { outline: 2px solid var(--primario); outline-offset: 1px; }
+[data-tipo='M'] { background: var(--t-m); color: var(--t-m-txt); }
+[data-tipo='T'] { background: var(--t-t); color: var(--t-t-txt); }
+[data-tipo='GD'] { background: var(--t-gd); color: var(--t-gd-txt); }
+[data-tipo='GN'] { background: var(--t-gn); color: var(--t-gn-txt); }
+[data-tipo='L'] { background: var(--t-l); color: var(--t-l-txt); }
+[data-tipo='AUS'] { background: var(--t-aus); color: var(--t-aus-txt); }
+.leyenda-mini { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 0.78rem; color: var(--texto-suave); }
+.leyenda-mini li { display: flex; align-items: center; gap: 5px; }
+.leyenda-mini span { width: 12px; height: 12px; border-radius: 3px; }
+
+/* Panel de atención */
+.panel-atencion { width: min(560px, 100%); }
+.bloque-panel h3 .suave { font-weight: 400; font-size: 0.85rem; }
+.rejilla-signos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.signo { display: grid; gap: 4px; font-size: 0.78rem; color: var(--texto-suave); font-weight: 600; }
+.con-unidad { position: relative; display: block; }
+.con-unidad input { width: 100%; padding: 9px 34px 9px 9px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; font-size: 0.95rem; }
+.con-unidad small { position: absolute; right: 7px; top: 50%; transform: translateY(-50%); font-size: 0.68rem; }
+.signo.imc b { display: grid; place-items: center; height: 40px; border-radius: 8px; background: var(--exito-claro); color: var(--exito-osc); font-size: 1rem; }
+textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: var(--radio); font: inherit; resize: vertical; }
+.elegidos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.dx-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; border-radius: 999px;
+  background: var(--primario-claro); color: var(--primario-osc); font-size: 0.85rem;
+}
+.dx-chip.principal { background: var(--primario); color: #fff; }
+.dx-chip button { border: 0; background: rgba(0, 0, 0, 0.12); color: inherit; width: 22px; height: 22px; border-radius: 50%; padding: 0; font-size: 0.7rem; }
+.buscar-dx { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: var(--radio); font: inherit; }
+.sugerencias { display: grid; gap: 4px; margin-top: 6px; max-height: 220px; overflow-y: auto; }
+.sugerencia {
+  text-align: left; background: var(--fondo); border: 1px solid transparent; padding: 8px 10px; font-weight: 400; font-size: 0.88rem; border-radius: 8px;
+}
+.sugerencia:hover { border-color: var(--primario); background: #fff; }
+.sugerencia b { color: var(--primario-osc); margin-right: 4px; }
+.previa { background: var(--fondo); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 0.88rem; }
+.previa summary { cursor: pointer; }
+.previa p { margin: 6px 0 0; }
+
+@media (max-width: 900px) {
+  .rejilla-medico { grid-template-columns: minmax(0, 1fr); }
+  .mi-rol { position: static; }
+}
+@media (max-width: 560px) {
+  .rejilla-signos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .consultorio-chip { font-size: 0.82rem; }
+  .avatar-doctor { width: 44px; height: 44px; font-size: 1rem; }
+  .fila-medico .accion-agenda { grid-column: 1 / -1; }
+  .fila-medico .accion-agenda button { width: 100%; }
+}
