@@ -43,8 +43,12 @@ async function iniciar() {
   if (env.DATABASE_URL) {
     // Con Neon, la URL ya trae ?sslmode=require y pg activa SSL por sí solo.
     // Tamaño del pool: ver docs/07-validacion/analisis-base-de-datos.md (§ conexiones).
-    const bd = new Pool({ connectionString: env.DATABASE_URL, max: Number(env.PG_POOL_MAX ?? 20) });
-    infra = await crearInfraestructuraPostgres(config, bd);
+    const max = Number(env.PG_POOL_MAX ?? 20);
+    const bd = new Pool({ connectionString: env.DATABASE_URL, max });
+    // ADR-007: réplica de lectura opcional (en Neon, una "read replica" de la misma base).
+    const bdLectura = env.DATABASE_URL_LECTURA ? new Pool({ connectionString: env.DATABASE_URL_LECTURA, max }) : bd;
+    if (bdLectura !== bd) console.log('Lecturas de cupos y catálogo en la réplica (DATABASE_URL_LECTURA).');
+    infra = await crearInfraestructuraPostgres(config, bd, bdLectura);
   } else {
     console.warn('DATABASE_URL no está definida: los datos se guardan en memoria y se pierden al reiniciar.');
     infra = await crearInfraestructuraMemoria(config);

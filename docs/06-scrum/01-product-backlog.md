@@ -25,6 +25,8 @@ Las historias HU01–HU08 vienen de `docs/01-analisis-de-sistema/02-historias-de
 | **HT05** | Como **paciente**, quiero que la consulta de cupos responda rápido aunque miles de personas consulten a la vez (caché Redis, ADR-004). |
 | **HT06** | Como **equipo**, necesitamos la API documentada con OpenAPI/Swagger, para que la web y otros sistemas la usen sin leer el código. |
 | **HT07** | Como **equipo**, necesitamos demostrar con pruebas que la arquitectura cumple los atributos de calidad (EQ-01 a EQ-06). |
+| **HT08** | Como **equipo**, necesitamos que la nube tenga caché distribuida, réplica de lectura y CDN, para que el sistema escale fuera del laboratorio (spec 011). |
+| **HT09** | Como **equipo**, necesitamos que solo llegue a producción código que pasó todas las pruebas (CD), para no romper la demo en vivo (spec 011). |
 
 ---
 
