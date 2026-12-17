@@ -213,7 +213,7 @@ describe('Integración con PostgreSQL y simuladores', () => {
     // Spec 013: si ese día la médica demo tiene turno de mañana, su agenda también tiene pacientes.
     const deLaMedica = await citas.delMedico('med-rquispe', dia);
     const { rows: [turnoDemo] } = await bd.query(`SELECT tipo FROM turnos WHERE medico_id = 'med-rquispe' AND dia = $1`, [dia]);
-    if (['M', 'T'].includes(turnoDemo?.tipo)) expect(deLaMedica.length).toBe(6);
+    if (['M', 'T'].includes(turnoDemo?.tipo)) expect(deLaMedica.length).toBeGreaterThanOrEqual(6); // sus 6 + alguna cita demo general que cayó en sus cupos
     expect(tarde.filter((c) => c.estado === 'ATENDIDA').length).toBeGreaterThan(ped.filter((c) => c.estado === 'ATENDIDA').length);
 
     // Deja la base como estaba: libera los cupos y borra las citas de demostración
