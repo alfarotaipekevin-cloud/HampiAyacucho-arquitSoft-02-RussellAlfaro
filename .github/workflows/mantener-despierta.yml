@@ -1,0 +1,24 @@
+# Mantiene despierta la API gratuita de Render para que el docente pueda probar la web
+# en cualquier momento sin esperar ~1 minuto de arranque.
+# Render duerme un servicio gratis tras 15 min sin tráfico; aquí se le hace una petición cada 10 min,
+# de 07:00 a 23:00 hora de Lima (12:00 a 04:00 UTC). Son ~16 h al día de las 750 h gratis al mes.
+# Para apagarlo: pestaña Actions -> "Mantener la API despierta" -> ... -> Disable workflow.
+name: Mantener la API despierta
+
+on:
+  schedule:
+    - cron: '*/10 12-23 * * *'
+    - cron: '*/10 0-3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a /salud
+        run: |
+          curl -sS --retry 3 --retry-delay 20 --max-time 90 \
+            "${{ vars.URL_API || 'https://api.hampiayacucho.app' }}/salud"
