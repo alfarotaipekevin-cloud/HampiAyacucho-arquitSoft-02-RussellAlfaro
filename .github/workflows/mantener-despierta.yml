@@ -1,0 +1,35 @@
+# Mantiene despiertos la API y los simuladores gratuitos de Render para que el docente pueda
+# probar la web en cualquier momento sin esperar ~1 minuto de arranque.
+# Render duerme un servicio gratis tras 15 min sin tráfico; aquí se les hace una petición cada 10 min,
+# las 24 horas, solo hasta FIN (fecha en hora de Lima). Después no hace nada, para no gastar
+# las 750 h gratis al mes de Render. Para alargarlo, cambia FIN; para apagarlo antes:
+# pestaña Actions -> "Mantener la API despierta" -> ... -> Disable workflow.
+name: Mantener la API despierta
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  FIN: '2026-12-20'
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar a /salud de la API y los simuladores
+        run: |
+          hoy=$(TZ=America/Lima date +%F)
+          if [[ "$hoy" > "$FIN" ]]; then echo "Periodo terminado ($FIN): no se despierta nada."; exit 0; fi
+          for url in \
+            "${{ vars.URL_API || 'https://api.hampiayacucho.app' }}/salud" \
+            "https://hampi-mock-pide-reniec.onrender.com/salud" \
+            "https://hampi-mock-sms.onrender.com/salud"; do
+            echo "== $url"
+            curl -sS --retry 3 --retry-delay 20 --max-time 90 "$url" || echo "(no respondió)"
+            echo
+          done
